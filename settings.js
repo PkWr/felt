@@ -44,6 +44,7 @@
     { id: "ctrlCycle", type: "switch", label: "Cycle dyes", default: true, param: "cycle", after: "cycle",
       help: "Changes the dye on a timer without clearing, so each pass lands in a new colour." },
     { id: "ctrlVol", type: "range", label: "Volume", min: 0, max: 100, step: 1, default: 70, int: true, format: "percent", param: "vol" },
+    { id: "ctrlInst", type: "select", label: "Instrument", default: "threads", param: "inst", options: [["threads", "Threads (brushed noise and plucked tones)"], ["bowed", "Bowed strings"], ["plucked", "Plucked strings"]], help: "What the laid threads sound like. Height still sets the pitch, and the felt still damps and muffles them." },
     { id: "ctrlSndSus", type: "range", label: "Sustain", min: 0, max: 200, step: 5, default: 100, int: true, format: "percent", param: "sndSus", help: "How long threads ring where the felt is thin. Thick felt always stops them short." },
     { id: "ctrlSndMuf", type: "range", label: "Muffle", min: 0, max: 200, step: 5, default: 100, int: true, format: "percent", param: "sndMuf", help: "How strongly the felt dulls the sound as the canvas fills. 0% means no muffling." },
     { id: "ctrlSndRate", type: "range", label: "Activity", min: 0, max: 300, step: 5, default: 100, int: true, format: "percent", param: "sndRate", help: "How often movement sets off a sound." },
@@ -107,7 +108,7 @@
       { section: "Process", items: ["ctrlAuto", "ctrlStageSec", "ctrlKeep", "ctrlFade", "ctrlDens"] },
     ] },
     { tab: "sound", label: "Sound", icon: "graphic_eq", blocks: [
-      { section: "Sound", items: [{ chips: ["ctrlResS"] }, "ctrlVol", { note: "Threads make sound as they are laid; the felt muffles it as the canvas fills. Same as S." }] },
+      { section: "Sound", items: [{ chips: ["ctrlResS"] }, "ctrlVol", "ctrlInst", { note: "Threads make sound as they are laid; the felt muffles it as the canvas fills. Same as S." }] },
       { section: "Character", items: ["ctrlSndSus", "ctrlSndMuf", "ctrlSndRate", "ctrlSndPluck", "ctrlSndPitch", "ctrlSndVerb"] },
     ] },
     { tab: "colour", label: "Colour", icon: "palette", blocks: [

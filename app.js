@@ -478,7 +478,8 @@ function snapLayer(){if(!S.moth)return;const k=Math.min(1,2400/Math.max(W,H)),c=
 function moths(){
  const cap=Math.round(4+S.mothAmt*220),D=(x,y)=>dAt(x,y),bg=PAL[S.pal].bg;
  if(!MO.length)for(let i=0;i<Math.round(2+S.mothAmt*8);i++)MO.push({x:Math.random()*W,y:Math.random()*H*.8,vx:0,vy:0,ad:1,age:Math.random()*300,ph:Math.random()*TAU,food:0});
- if(!ED||ED.length!==cols*rows)ED=new Float32Array(cols*rows);if((layT+=1/60)>20||!LAY.length)snapLayer();
+ if(!ED||ED.length!==cols*rows)ED=new Float32Array(cols*rows);for(let i=0;i<ED.length;i++)ED[i]*=.9995; // new felt slowly closes old holes
+ if((layT+=1/60)>20||!LAY.length)snapLayer();
  const bites=[0,1,2,3,4,5].map(()=>new Path2D()),nb=[0,0,0,0,0,0],born=[];let na=0,nl=0;
  for(const m of MO){m.age++;
   if(m.ad){na++; // adult: flutters, wafted by the air, drawn up the felt's gradient
@@ -492,7 +493,7 @@ function moths(){
    const d=D(m.x,m.y);m.a+=(Math.random()-.5)*.6;
    const ahead=D(m.x+Math.cos(m.a)*6*dpr,m.y+Math.sin(m.a)*6*dpr);if(ahead<d*.7)m.a+=Math.PI*(.5+Math.random()*.5);
    m.x+=Math.cos(m.a)*.25*dpr;m.y+=Math.sin(m.a)*.25*dpr;
-   if(d>.15){const r=(1.4+Math.random()*1.6)*dpr,c=cellAt(m.x,m.y);ED[c]+=.012;const lv=Math.min(LAY.length,Math.floor(ED[c]/2.5)),q=bites[Math.min(5,lv)];nb[Math.min(5,lv)]++;q.moveTo(m.x+r,m.y);q.arc(m.x,m.y,r,0,TAU);DN[c]=Math.max(0,DN[c]-.03);m.food+=.01}
+   if(d>.15){const r=(1.4+Math.random()*1.6)*dpr,c=cellAt(m.x,m.y);ED[c]+=.012;const lv=Math.min(LAY.length,Math.floor(ED[c]/2.5)),q=bites[Math.min(5,lv)];nb[Math.min(5,lv)]++;q.moveTo(m.x+r,m.y);q.arc(m.x,m.y,r,0,TAU);DN[c]=Math.max(0,DN[c]*(lv>=LAY.length?.97:.995)-.03);m.food+=.01}
    else if(m.age>500)m.dead=1; // starved
    if(m.food>3){m.ad=1;m.age=0;m.vy=-1}}
   if(m.x<-20||m.x>W+20||m.y<-20||m.y>H+20){if(S.proj==='wrap'&&m.y>=0&&m.y<=H)m.x=(m.x+W)%W;else m.dead=1}}
@@ -541,6 +542,19 @@ function voice(x,y,v,d){
  const g=AC.createGain(),amp=Math.min(.55,.14+v*.03)*(1-.5*sat);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
  lp.connect(g);g.connect(AU.bus);
+ const k=Math.floor((1-y/H)*15),note=PENTA[k%5]+12*Math.floor(k/5)+S.sndPitch;
+ if(S.inst==='bowed'){ // bowed string: two slightly detuned saws, a soft bow attack, vibrato, and a sustain the felt cuts short
+  const f=98*2**(note/12),atk=.06+.25*Math.random(),rel=Math.max(.3,pd*1.2);g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp*.55,t+atk);g.gain.setTargetAtTime(0,t+atk+.15*open,rel/4);
+  const vib=AC.createOscillator(),vg=AC.createGain();vib.frequency.value=4.8+Math.random();vg.gain.value=f*.004;vib.connect(vg);
+  const body=AC.createBiquadFilter();body.type='lowpass';body.frequency.value=Math.min(muf,2200+f*3);body.Q.value=.7;body.connect(lp);
+  for(const det of [-4,4]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=det+(Math.random()-.5)*4;vg.connect(o.frequency);o.connect(body);o.start(t);o.stop(t+atk+rel*1.4+.3)}
+  vib.start(t);vib.stop(t+atk+rel*1.4+.3);return}
+ if(S.inst==='plucked'){ // plucked string (Karplus-Strong): a burst of noise rings round a short delay; denser felt damps it sooner
+  const f=Math.min(330,98*2**(note/12)),dl=AC.createDelay(.05),fb=AC.createGain(),damp=AC.createBiquadFilter(),ex=AC.createBufferSource(),eg=AC.createGain();
+  dl.delayTime.value=1/f;damp.type='lowpass';damp.frequency.value=2500+3000*open;fb.gain.value=Math.min(.995,.9+.09*Math.min(1,open));
+  ex.buffer=AU.noise;eg.gain.setValueAtTime(amp*1.2,t);eg.gain.linearRampToValueAtTime(0,t+.012);ex.connect(eg);eg.connect(dl);dl.connect(damp);damp.connect(fb);fb.connect(dl);damp.connect(lp);
+  g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(1,t);g.gain.setTargetAtTime(0,t+pd*.6,pd/3);ex.start(t,Math.random()*.5,.02);
+  setTimeout(()=>{try{fb.disconnect();dl.disconnect();damp.disconnect()}catch(e){}},(pd*2+.5)*1000);return}
  const src=AC.createBufferSource(),bp=AC.createBiquadFilter();src.buffer=AU.noise;src.loop=true;src.playbackRate.value=.6+Math.random()*.8;
  bp.type='bandpass';bp.frequency.value=600+(1-y/H)*4200;bp.Q.value=.8+Math.random()*2.5;
  src.connect(bp);bp.connect(lp);src.start(t,Math.random()*.5,dur+.05);
@@ -552,7 +566,7 @@ function voice(x,y,v,d){
 function sound(sp,pp){
  if(!AC||AC.state!=='running'||!pp)return;
  if(++sndF%20===0){ // how much of the canvas is felted: the muffle follows the piece's completion, not its thickest spot
-  let m=0;for(let i=0;i<DN.length;i++)m+=Math.min(1,DN[i]/3);sndM=m/DN.length;const mu=Math.min(1,sndM*S.sndMuf),q=mu*mu;
+  let m=0;const E=S.moth&&ED&&ED.length===DN.length?ED:null;for(let i=0;i<DN.length;i++)m+=Math.min(1,DN[i]/3)*(E?Math.max(0,1-E[i]*.5):1);sndM=m/DN.length;/* moth holes let the sound back out */const mu=Math.min(1,sndM*S.sndMuf),q=mu*mu;
   const t=AC.currentTime;AU.lp.frequency.setTargetAtTime(280+13700*Math.pow(1-mu,2.2),t,.6);AU.wet.gain.setTargetAtTime(S.sndVerb*(1-mu),t,.6);AU.master.gain.setTargetAtTime(1-.8*q,t,.6);AU.out.gain.setTargetAtTime(2.4*S.vol,t,.1)}
  sndBudget=Math.min(3,sndBudget+.25*Math.max(1,S.sndRate));
  for(let i=0;i<sp.length&&sndBudget>=1;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;const v=Math.hypot(b[0]-a[0],b[1]-a[1])/dpr;
@@ -687,8 +701,12 @@ function overlay(){
  ox.clearRect(0,0,W,H);drawFlock();drawMoths();drawOdour();drawRain();if(!S.skel||!lastF)return;
  const{F,sp}=lastF,P=dye(),n=F.pts.length;
  ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
- for(let i=0;i<n;i++){const j=F.parent[i];if(j>=0&&ok(sp[i],sp[j])){ox.moveTo(sp[j][0],sp[j][1]);ox.lineTo(sp[i][0],sp[i][1])}}
- if(S.hemRing)for(let k=0;k<HEM;k++){const a=sp[n+k],b=sp[n+(k+1)%HEM];if(ok(a,b)){ox.moveTo(a[0],a[1]);ox.lineTo(b[0],b[1])}}
+ // a bone that crosses an edge that wraps (top and bottom with height wander, the sides in the 360° view) is drawn
+ // through it: out of one edge and back in at the other, so the body bleeds across rather than losing a limb
+ const seg=(a,b)=>{let dx=b[0]-a[0],dy=b[1]-a[1];if(S.wander>0&&Math.abs(dy)>H/2)dy-=Math.sign(dy)*H;if(S.proj==='wrap'&&Math.abs(dx)>W/2)dx-=Math.sign(dx)*W;
+  if(Math.abs(dx)>W*.4||Math.abs(dy)>H*.4)return;ox.moveTo(a[0],a[1]);ox.lineTo(a[0]+dx,a[1]+dy);if(a[0]+dx!==b[0]||a[1]+dy!==b[1]){ox.moveTo(b[0]-dx,b[1]-dy);ox.lineTo(b[0],b[1])}};
+ for(let i=0;i<n;i++){const j=F.parent[i];if(j>=0)seg(sp[j],sp[i])}
+ if(S.hemRing)for(let k=0;k<HEM;k++)seg(sp[n+k],sp[n+(k+1)%HEM]);
  ox.stroke();(S.hemRing?sp:sp.slice(0,n)).forEach(p=>{ox.beginPath();ox.arc(p[0],p[1],2.2*dpr,0,TAU);ox.fill()});
  if(S.proj==='wrap'){ox.globalAlpha=.35;ox.font=`italic ${11*dpr}px 'IBM Plex Mono',monospace`;ox.lineWidth=dpr;ox.beginPath();
   const nW=PROFILE.walls||4;Array.from({length:nW+1},(_,i)=>Math.round(-180+i*360/nW)+'°').forEach((l,i)=>{const x=i*W/nW;ox.moveTo(x,0);ox.lineTo(x,8*dpr);ox.fillText(l,Math.min(W-30*dpr,Math.max(4*dpr,x+4*dpr)),20*dpr)});
