@@ -66,6 +66,7 @@
     { id: "ctrlRobeRim", type: "range", label: "Rim light", min: 0, max: 100, step: 1, default: 55, int: true, format: "percent", param: "robeRim" },
     { id: "ctrlRobeAlpha", type: "range", label: "Opacity", min: 0, max: 100, step: 1, default: 90, int: true, format: "percent", param: "robeAlpha" },
     { id: "ctrlRobeFringe", type: "switch", label: "Colour fringe", default: false, param: "robeFringe", help: "Split red, green and blue slightly, as glass does." },
+    { id: "ctrlWander", type: "range", label: "Height wander", min: 0, max: 100, step: 1, default: 40, int: true, format: "percent", param: "wander", help: "The figure drifts slowly up and down at random, wrapping from the bottom edge to the top, so the felt does not build in the same bands. 0% keeps it still." },
     { id: "ctrlDrag", type: "range", label: "Robe drag", min: 0, max: 100, step: 1, default: 60, int: true, format: "percent", param: "drag",
       help: "Stands in for the felted robe: holds back hands, feet and the hem." },
     { id: "ctrlSpread", type: "range", label: "Gesture spread", min: 1, max: 3, step: 0.05, default: 1.6, format: "times", param: "spread",
@@ -115,7 +116,7 @@
     { tab: "body", label: "Body", icon: "animation", blocks: [
       { section: "Motion data", items: ["ctrlSource", { widget: "camera" }, "ctrlCamPv", { widget: "bvh" }] },
       { section: "Robe", items: [{ chips: ["ctrlRobe"] }, "ctrlRobeLens", "ctrlRobeFacets", "ctrlRobeFacet", "ctrlRobeFull", "ctrlRobeRim", "ctrlRobeAlpha", "ctrlRobeFringe", { note: "As on Spot's 3D forms: each facet magnifies or bends the felt just behind it. It hangs from the shoulders to the hem and lags like heavy cloth (Robe drag below)." }] },
-      { section: "Robe and gesture", items: ["ctrlDrag", "ctrlSpread", "ctrlSpeed", "ctrlDist"] },
+      { section: "Robe and gesture", items: ["ctrlWander", "ctrlDrag", "ctrlSpread", "ctrlSpeed", "ctrlDist"] },
     ] },
     { tab: "show", label: "Show", icon: "slideshow", group: true, blocks: [
       { section: "Room", items: ["ctrlProj", "ctrlDrift", "ctrlVfov", "ctrlZoom", "ctrlSkel", "ctrlHideFelt", "ctrlHemRing"] },

@@ -204,9 +204,10 @@ function updHem(root,heading){
 }
 
 /* ---------- projection ---------- */
+let yOff=0;const wrapY=y=>S.wander>0?((y+yOff)%H+H)%H:y; // height wander: the whole figure drifts up and down, wrapping top to bottom
 function proj(p){
- if(S.proj==='wrap'){const th=(Math.atan2(p[0],-p[2])+T*S.drift*Math.PI/180+Math.PI)%TAU-Math.PI,el=Math.atan2(p[1]-1.2,Math.hypot(p[0],p[2]));return[(th/TAU+.5)*W,H/2-el/(S.vfov*Math.PI/180)*H]}
- const s=Math.min(H/(2.4*S.spread),W/2/(S.dist*1.3+.6));return[W/2+p[0]*s,H*.46-(p[1]-.95)*s];
+ if(S.proj==='wrap'){const th=(Math.atan2(p[0],-p[2])+T*S.drift*Math.PI/180+Math.PI)%TAU-Math.PI,el=Math.atan2(p[1]-1.2,Math.hypot(p[0],p[2]));return[(th/TAU+.5)*W,wrapY(H/2-el/(S.vfov*Math.PI/180)*H)]}
+ const s=Math.min(H/(2.4*S.spread),W/2/(S.dist*1.3+.6));return[W/2+p[0]*s,wrapY(H*.46-(p[1]-.95)*s)];
 }
 const ok=(a,b)=>Math.abs(a[0]-b[0])<W*.4&&Math.abs(a[1]-b[1])<H*.4;
 
@@ -738,11 +739,12 @@ function robe(sp,grp){
  // which bones the robe takes in: all but the head (a body-group leaf at the top of the spine)
  const n=MP.length,kids=new Array(n).fill(0);for(let i=0;i<n;i++)if(MP[i]>=0)kids[MP[i]]++;
  let head=-1;for(let i=0;i<n;i++)if(MP[i]>=0&&!kids[i]&&grp[i]===0&&(head<0||sp[i][1]<sp[head][1]))head=i;
- const neck=head>=0?MP[head]:0,root=sp[0],unw=x=>x-W*Math.round((x-root[0])/W)*(S.proj==='wrap'?1:0);
- const pts=[];for(let i=0;i<n;i++){const p=MP[i];if(p<0||i===head||!ok(sp[p],sp[i]))continue;for(let s=0;s<=6;s++){const t=s/6;pts.push([unw(sp[p][0]+(sp[i][0]-sp[p][0])*t),sp[p][1]+(sp[i][1]-sp[p][1])*t])}}
- const hemP=[];for(let i=n;i<sp.length;i++)hemP.push([unw(sp[i][0]),sp[i][1]]);
+ const neck=head>=0?MP[head]:0,root=sp[0],unw=x=>x-W*Math.round((x-root[0])/W)*(S.proj==='wrap'?1:0),unwy=y=>y-H*Math.round((y-root[1])/H);
+ if(RB.ry!=null&&Math.abs(root[1]-RB.ry)>H/2)RB.V=null;RB.ry=root[1]; // the figure wrapped top to bottom: hang the robe afresh
+ const pts=[];for(let i=0;i<n;i++){const p=MP[i];if(p<0||i===head||!ok(sp[p],sp[i]))continue;for(let s=0;s<=6;s++){const t=s/6;pts.push([unw(sp[p][0]+(sp[i][0]-sp[p][0])*t),unwy(sp[p][1]+(sp[i][1]-sp[p][1])*t)])}}
+ const hemP=[];for(let i=n;i<sp.length;i++)hemP.push([unw(sp[i][0]),unwy(sp[i][1])]);
  if(pts.length<4)return;
- const yTop=sp[neck][1]+6*dpr;let yBot=-1e9;for(const h of hemP)yBot=Math.max(yBot,h[1]);if(yBot<yTop+40*dpr)yBot=Math.max(...pts.map(p=>p[1]))+20*dpr;
+ const yTop=unwy(sp[neck][1])+6*dpr;let yBot=-1e9;for(const h of hemP)yBot=Math.max(yBot,h[1]);if(yBot<yTop+40*dpr)yBot=Math.max(...pts.map(p=>p[1]))+20*dpr;
  const pad=Math.max(14*dpr,(yBot-yTop)*(.08+S.robeFull*.16)),bh=(yBot-yTop)/R;
  // target outline row by row: the widest the body reaches in that band, plus some cloth
  const T2=[];let last=null;
@@ -784,6 +786,7 @@ function loop(now){
   const dt=raw*S.speed;T+=dt;
   if(S.cycle&&(cyT+=dt)>(S.cycleRand?cyLen:S.cycleSec)){cyT=0;cyLen=3+Math.random()*Math.max(1,S.cycleSec*2-3);dyeK=DYES[(DYES.indexOf(dyeK||S.pal)+1)%DYES.length]} // random: each dye lasts anywhere from 3 s to twice the set time
   if(S.auto&&(stT+=dt)>S.stageSec){stT=0;const i=PROC.indexOf(S.mode);if(i===PROC.length-1&&!S.keep)clearArt();setMode(PROC[(i+1)%PROC.length])}
+  if(S.wander>0)yOff+=dt*S.wander*H*.06*(Math.sin(T*.11+.7)+.7*Math.sin(T*.29+2.1)+.4*Math.sin(T*.67+4.3)); // slow, wandering, either way
   const F=getFrame(dt);
   if(!disp||disp.length!==F.pts.length){disp=F.pts.map(p=>p.slice());prevS=null;hem=null}
   F.pts.forEach((p,i)=>{const f=1-S.drag*F.weight[i]*.95;for(let d=0;d<3;d++)disp[i][d]+=(p[d]-disp[i][d])*f});
@@ -808,7 +811,7 @@ function loop(now){
 /* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
-const SCALE={mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
+const SCALE={wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
 function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
