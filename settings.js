@@ -30,7 +30,7 @@
     { id: "ctrlResK", type: "chip", label: "9 Keratin", default: false, param: "resK", help: "Odour in the room, bound by the felt. Same as 9." },
     { id: "ctrlResL", type: "chip", label: "0 Lanolin", default: false, param: "resL", help: "Bacteria in the room, held back by the felt. Same as 0." },
 
-    { id: "ctrlResW", type: "chip", label: "W Shed", default: false, param: "resW", help: "Rain: beads and runs off dense felt, soaks into sparse felt. Same as W." },
+    { id: "ctrlResW", type: "chip", label: "W Shed", default: false, param: "resW", help: "Rain: on dense felt it beads and runs downhill along the felt, joins into rivulets and drips off the lowest edges; thin or wet felt soaks it up. Same as W." },
 
     { id: "ctrlResS", type: "chip", label: "S Sound", default: false, param: "resS", after: "sound", help: "Threads make sound as they are laid; the denser the felt, the more muffled. Same as S." },
 
@@ -80,7 +80,7 @@
         { note: "The stages follow wet felting. How each maps to movement is a first guess, to test with Agnete." }] },
       { section: "Free modes", items: [{ widget: "free" }] },
       { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlResW", "ctrlResS"] }, "ctrlVol",
-        { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. Shed: rain beads and runs off dense felt, but soaks into sparse felt, or where it keeps falling, and darkens it. Sound: threads make noise as they are laid, and the felt muffles it as it thickens. The Info panel (D) shows the % of the start still in the air." }] },
+        { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. Shed: rain runs downhill over dense felt, following its contours, joins into rivulets and drips off the lowest edges; thin or already wet felt soaks it in and darkens. Sound: threads make noise as they are laid, and the felt muffles it as it thickens. The Info panel (D) shows the % of the start still in the air." }] },
       { section: "Process", items: ["ctrlAuto", "ctrlStageSec", "ctrlKeep", "ctrlFade", "ctrlDens"] },
     ] },
     { tab: "colour", label: "Colour", icon: "palette", blocks: [

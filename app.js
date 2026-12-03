@@ -344,32 +344,58 @@ function airStep(sp,pp,useO,useB){
  odStat=[nO/odN,nB/baN];
  const P=dye();ax.globalAlpha=.9;ax.fillStyle=P[1];ax.fill(lockO);ax.globalAlpha=.55;ax.strokeStyle=P[3];ax.lineWidth=.7*dpr;ax.stroke(lockB);ax.globalAlpha=1;
 }
-/* Shed: water. Felt resists water but is not waterproof. Rain falls through the room;
-   on dense felt it beads and runs off; on sparse felt, or where the same spot keeps
-   getting wet, it soaks in and the wool darkens. */
+/* Shed: water. Felt resists water but is not waterproof. Rain falls through the room
+   under gravity. Where it lands on dense felt it beads and runs downhill over the felt's
+   surface, following the density contours: it keeps to the felt, curving round thin
+   gaps, and drops join into rivulets. Where the felt ends below it, water gathers at
+   the lip and drips off the lowest edge, falling free again. Thin felt, or felt that is
+   already wet, drinks the water instead and the wool darkens. */
 let WD=[],WT=null,wStat=[0,0];
+const WET=.3;
+function dAt(x,y){ // bilinear density, so runs curve smoothly between grid cells
+ const fx=Math.max(0,Math.min(cols-1.001,x/cell-.5)),fy=Math.max(0,Math.min(rows-1.001,y/cell-.5)),i=fx|0,j=fy|0,u=fx-i,v=fy-j,k=j*cols+i;
+ return (DN[k]||0)*(1-u)*(1-v)+(DN[k+1]||0)*u*(1-v)+(DN[k+cols]||0)*(1-u)*v+(DN[k+cols+1]||0)*u*v}
+const RUNDIR=[0,-.35,.35,-.7,.7,-1.05,1.05,-1.45,1.45]; // radians from straight down
 function rain(){
  if(!WT||WT.length!==cols*rows)WT=new Float32Array(cols*rows);
- const n=1+Math.round(S.dens*3);for(let i=0;i<n;i++)if(Math.random()<.6)WD.push({x:Math.random()*W,y:-5,vx:0,vy:2+Math.random()*2,bead:false});
- const D=k=>DN[k]||0,soak=new Path2D(),bg=PAL[S.pal].bg;
+ const n=1+Math.round(S.dens*3);for(let i=0;i<n;i++)if(Math.random()<.6)WD.push({x:Math.random()*W,y:-5,vx:0,vy:2+Math.random()*2,st:0,vol:1,tr:[]});
+ const soak=new Path2D(),trail=new Path2D(),bg=PAL[S.pal].bg,step=.55*cell,own=new Map();let sh=0,so=0;
  for(const w of WD){
-  const c=cellAt(w.x,w.y),d=D(c);
-  w.vx=w.vx*.9+FX[c]*.05;w.vy=Math.min(w.vy+.15,9);
-  // First touch decides: the denser and drier the felt, the more likely the drop beads.
-  if(!w.hit&&d>.3){w.hit=1;
-   const dA=Math.max(d,D(c+cols),D(c+2*cols),D(c+3*cols));
-   if(Math.random()<Math.min(.95,dA/3)*Math.max(0,1-WT[c]/6)){w.bead=true;w.shed=1;WT[c]+=.05}
-   else{w.dead=1;w.soaked=1;WT[c]+=.5;soak.moveTo(w.x+3*dpr,w.y);soak.arc(w.x,w.y,(2+Math.random()*3)*dpr,0,TAU)}}
-  if(w.bead&&d>.3){const gx=D(c+1)-D(c-1);w.vx-=Math.sign(gx||Math.random()-.5)*.35;w.vy*=.75}
+  const c=cellAt(w.x,w.y),d=dAt(w.x,w.y),px=w.x,py=w.y;
+  if(w.st!==1){ // in the air: gravity plus the air moved by the body
+   w.vx=w.vx*.92+FX[c]*.05;w.vy=Math.min(w.vy+.18,9);
+   if(d>WET&&!w.drip){ // lands: dense, dry felt sheds; thin or soaked felt drinks
+    const wet=WT[c]/10;
+    const dA=Math.max(d,dAt(w.x,w.y+cell),dAt(w.x,w.y+2*cell),dAt(w.x,w.y+3*cell)); // the felt's body, not its fuzzy fringe
+    if(Math.random()<Math.min(.95,dA/1.2)*Math.max(0,1-wet)){w.st=1;w.vy=Math.min(w.vy,1.2);w.vx*=.2}
+    else{w.dead=1;so++;WT[c]+=.3;soak.moveTo(w.x+3*dpr,w.y);soak.arc(w.x,w.y,(2+Math.random()*3)*dpr,0,TAU)}}
+   if(w.drip&&d<WET)w.drip=0; // clear of the felt it fell from: can land again lower down
+  }else{ // running on the felt surface: pick the most downhill way that stays on felt
+   let best=null,bs=-9;
+   for(const a of RUNDIR){const dx=Math.sin(a),dy=Math.cos(a),q=dAt(w.x+dx*step,w.y+dy*step);
+    if(q<WET)continue;const sc=dy*1.6+Math.min(q,4)*.08+(dx*w.vx>0?.25:0);if(sc>bs){bs=sc;best=[dx,dy]}}
+   const sp=Math.min(3.2,.9+Math.sqrt(w.vol)*.7);
+   if(best&&best[1]>-.05){w.vx=w.vx*.7+best[0]*sp*.3;w.vy=w.vy*.7+best[1]*sp*.3;w.hold=0}
+   else{ // at a lip: nothing below but air. Water hangs, gathers, then drips off the edge.
+    w.vx*=.5;w.vy*=.5;w.hold=(w.hold||0)+1;
+    if(w.hold>25+40/w.vol||w.vol>3){w.st=0;w.drip=1;w.vx=0;w.vy=.5;sh++;w.tr=[]}}
+   // thin felt drinks as the water passes over it
+   const take=.012*Math.max(0,1.6-d)+WT[c]*.002;w.vol-=take;WT[c]+=take;
+   if(w.vol<.15){w.dead=1;so++;soak.moveTo(w.x+2*dpr,w.y);soak.arc(w.x,w.y,2*dpr,0,TAU)}
+   if(d<WET*.6&&w.st===1){w.st=0;w.drip=1;sh++;w.tr=[]} // ran off the side of the felt
+   // drops meeting in the same cell join into a rivulet
+   if(!w.dead&&w.st===1){const o=own.get(c);if(o&&!o.dead){o.vol+=w.vol;w.dead=1}else own.set(c,w)}
+  }
   w.x+=w.vx*dpr;w.y+=w.vy*dpr;
+  if(w.st===1){w.tr.push(w.x,w.y);if(w.tr.length>24)w.tr.splice(0,2);trail.moveTo(px,py);trail.lineTo(w.x,w.y)}
   if(w.x<0||w.x>=W){if(S.proj==='wrap')w.x=(w.x+W)%W;else w.dead=1}
-  if(w.y>H)w.dead=1;
+  if(w.y>H){if(w.st===1)sh++;w.dead=1}
  }
- let sh=0,so=0;for(const w of WD){if(w.soaked)so++;else if(w.shed===1){sh++;w.shed=2}}
  wStat=[wStat[0]*.99+sh,wStat[1]*.99+so];
  WD=WD.filter(w=>!w.dead);if(WD.length>3000)WD.splice(0,WD.length-3000);
  for(let i=0;i<WT.length;i++)WT[i]*=.999;
- ax.globalAlpha=.12;ax.fillStyle=bg;ax.fill(soak);ax.globalAlpha=1;
+ ax.globalAlpha=.12;ax.fillStyle=bg;ax.fill(soak);
+ ax.globalAlpha=.02;ax.strokeStyle=bg;ax.lineWidth=2*dpr;ax.lineCap='round';ax.stroke(trail);ax.lineCap='butt';ax.globalAlpha=1; // runs leave a damp line
 }
 /* Sound: threads make noise as they are laid down (brushed noise and plucked
    tones from moving joints, Web Audio, no files). As the felt builds, the sound
@@ -419,8 +445,14 @@ function sound(sp,pp){
 function drawRain(){
  if(!S.resW||!WD.length)return;
  const streak=new Path2D(),beads=new Path2D(),r=1.4*dpr;
- for(const w of WD){if(w.bead){beads.moveTo(w.x+r,w.y);beads.arc(w.x,w.y,r,0,TAU)}else{streak.moveTo(w.x,w.y);streak.lineTo(w.x-w.vx*dpr,w.y-w.vy*1.6*dpr)}}
- ox.globalAlpha=.45;ox.strokeStyle='#cfe1ea';ox.lineWidth=.9*dpr;ox.stroke(streak);ox.globalAlpha=.8;ox.fillStyle='#e6f2f7';ox.fill(beads);ox.globalAlpha=1;
+ ox.strokeStyle='#e6f2f7';ox.lineCap='round';ox.lineJoin='round';
+ for(const w of WD){
+  if(w.st===1){const t=w.tr;if(t.length>=4){ // a rivulet: its recent path, thicker with more water
+    ox.globalAlpha=.55;ox.lineWidth=Math.min(4,1+Math.sqrt(w.vol))*dpr;ox.beginPath();ox.moveTo(t[0],t[1]);for(let i=2;i<t.length;i+=2)ox.lineTo(t[i],t[i+1]);ox.stroke()}
+   const rr=r*Math.min(2.2,Math.sqrt(w.vol));beads.moveTo(w.x+rr,w.y);beads.arc(w.x,w.y,rr,0,TAU)}
+  else if(w.drip){const rr=r*1.3;beads.moveTo(w.x+rr,w.y);beads.arc(w.x,w.y,rr,0,TAU);streak.moveTo(w.x,w.y);streak.lineTo(w.x,w.y-w.vy*2*dpr)}
+  else{streak.moveTo(w.x,w.y);streak.lineTo(w.x-w.vx*dpr,w.y-w.vy*1.6*dpr)}}
+ ox.lineCap='butt';ox.globalAlpha=.45;ox.strokeStyle='#cfe1ea';ox.lineWidth=.9*dpr;ox.stroke(streak);ox.globalAlpha=.85;ox.fillStyle='#e6f2f7';ox.fill(beads);ox.globalAlpha=1;
 }
 function drawOdour(){
  if(!(S.resK||S.resL)||!OD.length)return;
