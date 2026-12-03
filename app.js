@@ -924,12 +924,56 @@ if(PREVIEW){document.body.classList.add('preview-pan');let t0=performance.now();
  const pan=now=>{const sw=stage.offsetWidth,room=Math.max(0,sw-innerWidth),k=.5+.5*Math.sin((now-t0)/90000*TAU);stage.style.transform=`translateX(${-room*k}px)`;requestAnimationFrame(pan)};requestAnimationFrame(pan)}
 if(PROFILE_KEY!=='desktop')document.body.classList.add('stage-'+PROFILE_KEY);
 
+
+/* ---------- scenes (as on Spot): a named snapshot of every control plus the stage or mode ----------
+   Saved in this browser; shared ones come from scenes.json on the site. A scene link (?scene=…) carries
+   only the controls that differ from the defaults, so it stays short. */
+const SC_KEY='feltScenes',BOOLT=['switch','chip'];let scShared=[],scActive=null;
+const scLoad=()=>{try{const l=JSON.parse(localStorage.getItem(SC_KEY)||'[]');return Array.isArray(l)?l.filter(s=>s&&s.name&&s.v):[]}catch(e){return[]}};
+const scStore=l=>{try{localStorage.setItem(SC_KEY,JSON.stringify(l));return true}catch(e){scSay("Couldn't save in this browser: "+e.message);return false}};
+const scAll=()=>{const loc=scLoad(),names=new Set(loc.map(s=>s.name));return[...scShared.filter(s=>!names.has(s.name)).map(s=>({...s,shared:true})),...loc]};
+const scSay=t=>{const el=$('#cpSceneStatus');if(el)el.textContent=t};
+const scEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+function scGather(){const v={};for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el)continue;const val=BOOLT.includes(s.type)||el.type==='checkbox'?(el.checked?1:0):(s.type==='range'?Number(el.value):el.value);
+ const def=BOOLT.includes(s.type)?(s.default?1:0):s.default;if(String(val)!==String(def))v[s.id.replace(/^ctrl/,'')]=val}v._mode=S.mode;return v}
+function scApply(sc){if(!sc)return;const v=sc.v||{};
+ for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el)continue;const k=s.id.replace(/^ctrl/,''),want=k in v?v[k]:(BOOLT.includes(s.type)?(s.default?1:0):s.default);
+  const cur=el.type==='checkbox'?(el.checked?1:0):el.value;if(String(cur)===String(want))continue;if(el.type==='checkbox')el.checked=!!want;else el.value=want;el.dispatchEvent(new Event('change',{bubbles:true}))}
+ readAll();updVals();if(v._mode&&MODES[v._mode]){stT=0;setMode(v._mode)}scActive=sc.name;scRender();scSay('Scene: '+sc.name)}
+function scRender(){const box=$('#cpScenes');if(!box)return;const l=scAll();
+ box.innerHTML=l.length?l.map((s,i)=>`<div class="cp-scene"><button type="button" class="cp-scene-go" data-i="${i}" aria-pressed="${s.name===scActive}">${i<9?`<kbd>${i+1}</kbd>`:'<kbd aria-hidden="true"> </kbd>'}<span>${scEsc(s.name)}</span>${s.shared?'<small>shared</small>':''}</button>`+
+  `<button type="button" class="cp-scene-share" data-i="${i}" title="Copy a link that opens Felt in this scene" aria-label="Copy link to ${scEsc(s.name)}">Link</button>`+
+  (s.shared?'':`<button type="button" class="cp-scene-del" data-name="${scEsc(s.name)}" aria-label="Delete scene ${scEsc(s.name)}">×</button>`)+`</div>`).join(''):'<p class="cp-note">No scenes yet: set up a look, name it below and save.</p>'}
+function scSave(name){name=(name||'').trim().slice(0,40);if(!name){scSay('Give the scene a name first.');return}
+ const l=scLoad(),sc={name,savedAt:Date.now(),v:scGather()},i=l.findIndex(s=>s.name===name);if(i>=0)l[i]=sc;else l.push(sc);if(!scStore(l))return;scActive=name;scRender();scSay((i>=0?'Updated scene: ':'Saved scene: ')+name)}
+const b64e=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+async function scLink(sc){const raw=new TextEncoder().encode(JSON.stringify({n:sc.name,v:sc.v}));let code='j'+b64e(raw);
+ if(window.CompressionStream)try{const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());if(z.length<raw.length)code='z'+b64e(z)}catch(e){}
+ const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('scene',code);return u.toString()}
+async function scFromLink(code){let b=b64d(code.slice(1));if(code[0]==='z')b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+ const d=JSON.parse(new TextDecoder().decode(b));return{name:String(d.n).slice(0,40),v:d.v||{}}}
+function scInit(){const box=$('#cpScenes');if(!box)return;
+ box.addEventListener('click',async e=>{const sh=e.target.closest('.cp-scene-share');if(sh){const url=await scLink(scAll()[+sh.dataset.i]);try{await navigator.clipboard.writeText(url);scSay('Link copied. It opens Felt in this scene.')}catch(err){scSay(url)}return}
+  const del=e.target.closest('.cp-scene-del');if(del){scStore(scLoad().filter(s=>s.name!==del.dataset.name));if(scActive===del.dataset.name)scActive=null;scRender();scSay('Deleted scene: '+del.dataset.name);return}
+  const go=e.target.closest('.cp-scene-go');if(go)scApply(scAll()[+go.dataset.i])});
+ const nm=$('#cpSceneName'),save=()=>{scSave(nm.value);nm.value=''};$('#cpSceneSave').addEventListener('click',save);nm.addEventListener('keydown',e=>{if(e.key==='Enter')save();e.stopPropagation()});
+ $('#cpSceneExport').addEventListener('click',()=>{const l=scAll().map(({name,savedAt,v})=>({name,savedAt,v}));if(!l.length){scSay('No scenes to export yet.');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),scenes:l},null,2)],{type:'application/json'}));a.download='scenes.json';document.body.appendChild(a);a.click();a.remove();
+  scSay('Exported scenes.json. Put it in the felt repository and push, and every machine that opens the site has these scenes.')});
+ panel.addEventListener('input',e=>{if(scActive&&e.isTrusted&&e.target.id&&e.target.id.startsWith('ctrl')){scActive=null;scRender()}});
+ scRender();
+ fetch('scenes.json?t='+Date.now()).then(r=>r.ok?r.json():null).then(d=>{scShared=d&&Array.isArray(d.scenes)?d.scenes.filter(s=>s&&s.name&&s.v):[];scRender()}).catch(()=>{});
+ const q=Q.get('scene');if(q)scFromLink(q).then(sc=>{const l=scLoad().filter(s=>s.name!==sc.name);l.push({...sc,savedAt:Date.now()});scStore(l);scApply(sc)}).catch(()=>msg('Could not open that scene link.'))}
+scInit();
+
 /* Keys: V camera, C controls, P pause, A process, X clear, K skeleton, F fullscreen, D info, 1–8 modes */
 const KEYMODES=['card','lay','wet','rub','full','fibres','felt','field'];
 addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range'&&e.target.type!=='checkbox')return;
  if(document.documentElement.classList.contains('show-start'))return;
  const k=e.key.toLowerCase();
+ if(e.shiftKey&&/^Digit[1-9]$/.test(e.code)){const sc=scAll()[+e.code.slice(5)-1];if(sc)scApply(sc);return}
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
  else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='h')setInput('ctrlHideFelt',!S.hideFelt);else if(k==='r')setInput('ctrlRobe',!S.robe);else if(k==='m')setInput('ctrlMoth',!S.moth);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}

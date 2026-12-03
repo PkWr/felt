@@ -122,6 +122,7 @@
     { tab: "show", label: "Show", icon: "slideshow", group: true, blocks: [
       { section: "Room", items: ["ctrlProj", "ctrlDrift", "ctrlVfov", "ctrlZoom", "ctrlSkel", "ctrlHideFelt", "ctrlHemRing"] },
       { section: "Profile", items: [{ widget: "profile" }] },
+      { section: "Scenes", items: [{ widget: "scenes" }] },
       { section: "Output", items: [{ widget: "output" }] },
       { section: "Keys", items: [{ widget: "keys" }] },
     ] },
@@ -340,6 +341,15 @@
     switch (name) {
       case "stages":
         return MODE_BTN([["card", "1 Card", "tune"], ["lay", "2 Lay out", "layers"], ["wet", "3 Wet", "blur_on"], ["rub", "4 Rub", "scatter_plot"], ["full", "5 Full", "contrast"]]);
+      case "scenes":
+        return (
+          `<div class="cp-scenes" id="cpScenes"></div>` +
+          `<div class="cp-scene-save">` +
+          `<input type="text" id="cpSceneName" maxlength="40" placeholder="Name this look…" aria-label="Scene name" autocomplete="off">` +
+          `<button type="button" class="cp-btn" id="cpSceneSave">Save scene</button></div>` +
+          `<p class="cp-note" id="cpSceneStatus">Shift + 1–9 switch scenes. A scene keeps every control and the stage or mode, not the picture. Saving with an existing name updates it. Scenes are kept in this browser: Link copies a link that opens Felt in that scene; Export makes a scenes.json to put on the site so every machine has them.</p>` +
+          `<div class="cp-btns"><button type="button" class="cp-btn" id="cpSceneExport">Export scenes.json</button></div>`
+        );
       case "free":
         return MODE_BTN([["fibres", "6 Fibres", "gradient"], ["felt", "7 Felt", "scatter_plot"], ["field", "8 Field", "blur_on"]]);
       case "explore":
@@ -377,7 +387,7 @@
         return (
           `<dl class="cp-keys">` +
           [["V", "Camera on / off"], ["Z", "Zoom 1× / 2× / 4×"], ["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
-            ["F", "Fullscreen"], ["H", "Hide felt"], ["R", "Robe on / off"], ["M", "Moths on / off"], ["D", "Info panel"], ["1–8, G, E", "Stages and modes; G Flock on / off, E next Explore mode"], ["9, 0, W, S", "Keratin, Lanolin, Shed, Sound on / off"]]
+            ["F", "Fullscreen"], ["H", "Hide felt"], ["R", "Robe on / off"], ["M", "Moths on / off"], ["D", "Info panel"], ["1–8, G, E", "Stages and modes; G Flock on / off, E next Explore mode"], ["⇧ 1–9", "Scenes"], ["9, 0, W, S", "Keratin, Lanolin, Shed, Sound on / off"]]
             .map(([k, l]) => `<dt><kbd>${k}</kbd></dt><dd>${l}</dd>`).join("") +
           `</dl>`
         );
