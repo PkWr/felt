@@ -1459,8 +1459,8 @@ html.show-start #startScreen { display: block; background: #000; --strip-w: 44px
 .start-scroll::-webkit-scrollbar { display: none; }
 .start-loop { padding: 14vh calc(9vw + var(--strip-w)) 34vh 9vw; max-width: 46em; }
 .start-scroll p { margin: 0 0 1em; font-weight: 300; }
-.start-scroll .start-title { color: var(--spot-yellow); margin: 0 0 .6em; font-size: inherit; line-height: 1.2; font-weight: 300; }
-.start-loop .start-title:not(:first-child) { margin-top: 1.4em; }
+.start-scroll .start-title { color: var(--spot-yellow); margin: 0 0 1.2em; font-size: max(11px, calc(var(--sz) * .42)); letter-spacing: .08em; text-transform: uppercase; line-height: 1.2; font-weight: 400; }
+.start-loop .start-title:not(:first-child) { margin-top: 3.4em; }
 .start-scroll p:hover, .start-scroll .start-title:hover { text-decoration: underline wavy var(--spot-yellow); text-decoration-thickness: .04em; text-underline-offset: .14em; text-decoration-skip-ink: none; }
 @keyframes feltScroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 @media (prefers-reduced-motion: reduce) { .start-scroll { overflow: auto; -webkit-mask-image: none; mask-image: none; } .start-scroll-inner { animation: none; } .start-loop[aria-hidden] { display: none; } }
