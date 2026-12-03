@@ -490,26 +490,28 @@ function audioOn(){
 function audioOff(){if(AC)AC.suspend()}
 const PENTA=[0,2,4,7,9];
 function voice(x,y,v,d){
- const t=AC.currentTime,dur=.06+Math.random()*.22,muf=Math.max(220,9000*Math.exp(-d*.45));
+ // sustain follows the felt under the thread: open or thin felt lets it ring on, thick felt stops it short
+ const sat=Math.min(1,d/14*S.sndMuf),open=Math.pow(1-sat,1.4)*S.sndSus,t=AC.currentTime,dur=.06+(.12+.9*open)*(.5+Math.random()*.5),pd=.25+2.8*open*(.7+Math.random()*.3),muf=300+8700*Math.pow(1-sat,1.6); // local felt dulls a thread only once it is thick
  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=muf;
- const g=AC.createGain(),amp=Math.min(.55,.14+v*.03)/(1+d*.25);
+ const g=AC.createGain(),amp=Math.min(.55,.14+v*.03)*(1-.5*sat);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
  lp.connect(g);g.connect(AU.bus);
- const src=AC.createBufferSource(),bp=AC.createBiquadFilter();src.buffer=AU.noise;src.playbackRate.value=.6+Math.random()*.8;
+ const src=AC.createBufferSource(),bp=AC.createBiquadFilter();src.buffer=AU.noise;src.loop=true;src.playbackRate.value=.6+Math.random()*.8;
  bp.type='bandpass';bp.frequency.value=600+(1-y/H)*4200;bp.Q.value=.8+Math.random()*2.5;
  src.connect(bp);bp.connect(lp);src.start(t,Math.random()*.5,dur+.05);
- if(Math.random()<.3){ // a plucked thread: pitch from height, pan-free
-  const o=AC.createOscillator(),og=AC.createGain(),k=Math.floor((1-y/H)*15),f=196*2**((PENTA[k%5]+12*Math.floor(k/5))/12);
-  o.type='triangle';o.frequency.value=f;og.gain.setValueAtTime(0,t);og.gain.linearRampToValueAtTime(amp*.8,t+.003);og.gain.exponentialRampToValueAtTime(.0001,t+.5+Math.random()*.6);
-  o.connect(og);og.connect(lp);o.start(t);o.stop(t+1.2)}
+ if(Math.random()<S.sndPluck){ // a plucked thread: pitch from height, pan-free
+  const o=AC.createOscillator(),og=AC.createGain(),k=Math.floor((1-y/H)*15),f=196*2**((PENTA[k%5]+12*Math.floor(k/5)+S.sndPitch)/12);
+  o.type='triangle';o.frequency.value=f;og.gain.setValueAtTime(0,t);og.gain.linearRampToValueAtTime(amp*.8,t+.003);og.gain.exponentialRampToValueAtTime(.0001,t+pd);
+  o.connect(og);og.connect(lp);o.start(t);o.stop(t+pd+.05)}
 }
 function sound(sp,pp){
  if(!AC||AC.state!=='running'||!pp)return;
- if(++sndF%20===0){let m=0;for(let i=0;i<DN.length;i++)m+=DN[i];sndM=m/DN.length;
-  const t=AC.currentTime;AU.lp.frequency.setTargetAtTime(Math.max(260,14000*Math.exp(-sndM*.6)),t,.4);AU.wet.gain.setTargetAtTime(.4/(1+sndM*3),t,.4);AU.master.gain.setTargetAtTime(1/(1+sndM*.4),t,.4);AU.out.gain.setTargetAtTime(2.4*S.vol,t,.1)}
- sndBudget=Math.min(3,sndBudget+.25);
+ if(++sndF%20===0){ // how much of the canvas is felted: the muffle follows the piece's completion, not its thickest spot
+  let m=0;for(let i=0;i<DN.length;i++)m+=Math.min(1,DN[i]/3);sndM=m/DN.length;const mu=Math.min(1,sndM*S.sndMuf),q=mu*mu;
+  const t=AC.currentTime;AU.lp.frequency.setTargetAtTime(280+13700*Math.pow(1-mu,2.2),t,.6);AU.wet.gain.setTargetAtTime(S.sndVerb*(1-mu),t,.6);AU.master.gain.setTargetAtTime(1-.8*q,t,.6);AU.out.gain.setTargetAtTime(2.4*S.vol,t,.1)}
+ sndBudget=Math.min(3,sndBudget+.25*Math.max(1,S.sndRate));
  for(let i=0;i<sp.length&&sndBudget>=1;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;const v=Math.hypot(b[0]-a[0],b[1]-a[1])/dpr;
-  if(v>.5&&Math.random()<v*.035*(.4+S.dens)){sndBudget--;voice(b[0],b[1],v,DN[cellAt(b[0],b[1])]||0)}}
+  if(v>.5&&Math.random()<v*.035*(.4+S.dens)*S.sndRate){sndBudget--;voice(b[0],b[1],v,DN[cellAt(b[0],b[1])]||0)}}
 }
 // Water is drawn as plain beads: a soft, translucent glow, no trails or marks of direction.
 let BEAD=null;
@@ -687,7 +689,7 @@ function loop(now){
 /* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
-const SCALE={drag:100,dens:100,fade:100,vol:100};
+const SCALE={drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
 function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
@@ -730,7 +732,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
- $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz, canvas ${Math.round(100*sndM)}% felted`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
