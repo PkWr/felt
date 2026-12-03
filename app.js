@@ -9,7 +9,7 @@ const $=s=>document.querySelector(s);
 const art=$('#art'),ov=$('#ov'),stage=$('#stage');
 const ax=art.getContext('2d'),ox=ov.getContext('2d');
 const PAL={undyed:{bg:'#14120f',c:['#f1ebdd','#cbbfa9','#9a8a74','#6d5f50']},indigo:{bg:'#0a0f1f',c:['#e4e9f6','#7d93d4','#3b5bb0','#b9c6e6']},madder:{bg:'#190d0b',c:['#f5e6da','#d2513f','#9a2f25','#e7ab92']},weld:{bg:'#12110a',c:['#f4ecc8','#d9b437','#8f7a1e','#e8d58a']},fleece:{bg:'#ebe5d7',c:['#26211b','#5a4d40','#8b7a65','#3b3a55']}};
-const S={mode:'card',paused:false};
+const S={mode:'felt',paused:false};
 let W=1,H=1,dpr=1,T=0;
 const TAU=Math.PI*2;
 let dyeK=null;const DYES=['undyed','madder','weld','indigo'],dye=()=>PAL[dyeK||S.pal].c;

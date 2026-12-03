@@ -20,7 +20,7 @@
     { id: "ctrlAuto", type: "switch", label: "Run the process", default: false, param: "auto", after: "auto",
       help: "Takes one piece through card, lay out, wet, rub and full in turn. Same as A." },
     { id: "ctrlStageSec", type: "range", label: "Each stage lasts", min: 5, max: 60, step: 1, default: 18, int: true, format: "seconds", param: "stageSec" },
-    { id: "ctrlKeep", type: "switch", label: "Keep layers", default: false, param: "keep",
+    { id: "ctrlKeep", type: "switch", label: "Keep layers", default: true, param: "keep",
       help: "Nothing fades, and the process does not wipe the piece when it starts again." },
     { id: "ctrlFade", type: "range", label: "Fade between layers", min: 0, max: 10, step: 0.1, default: 1.5, format: "fade", param: "fade",
       help: "How quickly older fibre fades. 0 = everything stays." },
@@ -29,7 +29,7 @@
     // Colour
     { id: "ctrlPal", type: "select", label: "Wool", default: "undyed", param: "pal", after: "palette",
       options: [["undyed", "Undyed"], ["indigo", "Indigo"], ["madder", "Madder"], ["weld", "Weld"], ["fleece", "Fleece (light ground)"]] },
-    { id: "ctrlCycle", type: "switch", label: "Cycle dyes", default: false, param: "cycle", after: "cycle",
+    { id: "ctrlCycle", type: "switch", label: "Cycle dyes", default: true, param: "cycle", after: "cycle",
       help: "Changes the dye on a timer without clearing, so each pass lands in a new colour." },
     { id: "ctrlCycleSec", type: "range", label: "Each dye lasts", min: 3, max: 60, step: 1, default: 12, int: true, format: "seconds", param: "cycleSec" },
 
