@@ -251,7 +251,7 @@ function field(sp,pp){
  ax.lineWidth=.8*dpr;paths.forEach((pa,g)=>{ax.globalAlpha=g===3?.05:.25;ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1;
 }
 /* ---------- felting stages ---------- */
-const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],keratin:['Keratin','Free mode: odour (green specks) and bacteria (small mauve-grey rods) drift through the room. Gestures waft the odour far; bacteria are slow and multiply in open air; the fibre the body lays down draws it in and locks it, so the denser the felt, the cleaner the air.']};
+const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],lanolin:['Lanolin','Resistance: bacteria (small mauve-grey rods) drift slowly and multiply in open air. The fibre the body lays down traps them and they stop multiplying inside it, so the denser the felt, the fewer remain.'],keratin:['Keratin','Resistance: odour (green specks) drifts through the room and every gesture wafts it; the fibre the body lays down draws it in and locks it, so the denser the felt, the cleaner the air.']};
 const PROC=['card','lay','wet','rub','full'];
 const hexA=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
 function card(sp,pp,grp){
@@ -311,15 +311,16 @@ const odSpawn=(b,x,y)=>({x:x??Math.random()*W,y:y??Math.random()*H,vx:0,vy:0,b,a
 /* Two kinds in the air. Odour: fine, quick, carried far by every gesture, and bound
    readily by keratin; it seeps back in from the room. Bacteria: larger, slow, barely
    wafted, harder to trap, and they multiply in open air but not inside the felt. */
-function keratin(sp,pp,grp){
+function airMode(sp,pp,grp,useO,useB){
  if(!DN||DN.length!==cols*rows)DN=new Float32Array(cols*rows);
  feltMode(sp,pp,grp,1,true);stir(sp,pp,.93);
  if(!S.keep)for(let i=0;i<DN.length;i++)DN[i]*=.998;
  odN=300+Math.round(S.dens*1200);baN=Math.round(odN*.35);
- if(!OD.length){for(let i=0;i<odN;i++)OD.push(odSpawn(false));for(let i=0;i<baN;i++)OD.push(odSpawn(true))}
+ OD=OD.filter(o=>o.b?useB:useO);
+ if(!OD.length){if(useO)for(let i=0;i<odN;i++)OD.push(odSpawn(false));if(useB)for(let i=0;i<baN;i++)OD.push(odSpawn(true))}
  let nO=0,nB=0;for(const o of OD)o.b?nB++:nO++;
- if(nO<odN&&++odT%4===0)OD.push(odSpawn(false));
- if(nB<3)OD.push(odSpawn(true));
+ if(useO&&nO<odN&&++odT%4===0)OD.push(odSpawn(false));
+ if(useB&&nB<3)OD.push(odSpawn(true));
  const lockO=new Path2D(),lockB=new Path2D(),r=1.3*dpr,D=k=>DN[k]||0,born=[];
  for(const o of OD){
   const c=cellAt(o.x,o.y),gx=D(c+1)-D(c-1),gy=D(c+cols)-D(c-cols),d=D(c);
@@ -336,14 +337,15 @@ function keratin(sp,pp,grp){
  odStat=[nO/odN,nB/baN];
  const P=dye();ax.globalAlpha=.9;ax.fillStyle=P[1];ax.fill(lockO);ax.globalAlpha=.55;ax.strokeStyle=P[3];ax.lineWidth=.7*dpr;ax.stroke(lockB);ax.globalAlpha=1;
 }
+const keratin=(sp,pp,grp)=>airMode(sp,pp,grp,true,false),lanolin=(sp,pp,grp)=>airMode(sp,pp,grp,false,true);
 function drawOdour(){
- if(S.mode!=='keratin'||!OD.length)return;
+ if(!(S.mode==='keratin'||S.mode==='lanolin')||!OD.length)return;
  const r=1.6*dpr,rods=new Path2D();ox.globalAlpha=.55;ox.fillStyle='#b5c27a';
  for(const o of OD){if(!o.b){ox.fillRect(o.x-r/2,o.y-r/2,r,r);continue}
   const cx=Math.cos(o.a)*1.3*dpr,cy=Math.sin(o.a)*1.3*dpr;rods.moveTo(o.x-cx,o.y-cy);rods.lineTo(o.x+cx,o.y+cy)}
  ox.globalAlpha=.5;ox.strokeStyle='#9c8494';ox.lineCap='round';ox.lineWidth=1.2*dpr;ox.stroke(rods);ox.lineCap='butt';ox.globalAlpha=1;
 }
-const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,keratin};
+const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,keratin,lanolin};
 
 /* ---------- overlay ---------- */
 let lastF=null;
@@ -435,7 +437,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
- $('#diagMode').textContent=STAGES[S.mode][0]+(S.mode==='keratin'&&odN?` · in the air: odour ${Math.round(100*odStat[0])}%, bacteria ${Math.round(100*odStat[1])}% of the start`:'');
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.mode==='keratin'&&odN?` · odour in the air ${Math.round(100*odStat[0])}% of the start`:S.mode==='lanolin'&&baN?` · bacteria in the air ${Math.round(100*odStat[1])}% of the start`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
@@ -476,7 +478,7 @@ if(PREVIEW){document.body.classList.add('preview-pan');let t0=performance.now();
 if(PROFILE_KEY!=='desktop')document.body.classList.add('stage-'+PROFILE_KEY);
 
 /* Keys: V camera, C controls, P pause, A process, X clear, K skeleton, F fullscreen, D info, 1–8 modes */
-const KEYMODES=['card','lay','wet','rub','full','fibres','felt','field','keratin'];
+const KEYMODES=['card','lay','wet','rub','full','fibres','felt','field','keratin','lanolin'];
 addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range'&&e.target.type!=='checkbox')return;
  if(document.documentElement.classList.contains('show-start'))return;
@@ -484,7 +486,7 @@ addEventListener('keydown',e=>{
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
  else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
- else if(/^[1-9]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}
+ else if(/^[0-9]$/.test(k)){stT=0;setMode(KEYMODES[(+k+9)%10])}
 });
 
 /* Mouse wheel over the picture zooms too. */

@@ -70,6 +70,8 @@
       { section: "Felting stages", items: [{ widget: "stages" },
         { note: "The stages follow wet felting. How each maps to movement is a first guess, to test with Agnete." }] },
       { section: "Free modes", items: [{ widget: "free" }] },
+      { section: "Resistance", items: [{ widget: "resist" },
+        { note: "Wool resisting the room around it. Keratin binds odour; Lanolin holds back bacteria, which multiply in open air but not inside the felt." }] },
       { section: "Process", items: ["ctrlAuto", "ctrlStageSec", "ctrlKeep", "ctrlFade", "ctrlDens"] },
     ] },
     { tab: "colour", label: "Colour", icon: "palette", blocks: [
@@ -299,7 +301,9 @@
       case "stages":
         return MODE_BTN([["card", "1 Card", "tune"], ["lay", "2 Lay out", "layers"], ["wet", "3 Wet", "blur_on"], ["rub", "4 Rub", "scatter_plot"], ["full", "5 Full", "contrast"]]);
       case "free":
-        return MODE_BTN([["fibres", "6 Fibres", "gradient"], ["felt", "7 Felt", "scatter_plot"], ["field", "8 Field", "blur_on"], ["keratin", "9 Keratin", "contrast"]]);
+        return MODE_BTN([["fibres", "6 Fibres", "gradient"], ["felt", "7 Felt", "scatter_plot"], ["field", "8 Field", "blur_on"]]);
+      case "resist":
+        return MODE_BTN([["keratin", "9 Keratin", "contrast"], ["lanolin", "0 Lanolin", "scatter_plot"]]);
       case "camera":
         return (
           `<div class="cp-btns"><button type="button" class="cp-btn" id="cpCamera" title="Track your body and hands with this device's camera. Same as V">Camera on / off</button></div>` +
@@ -333,7 +337,7 @@
         return (
           `<dl class="cp-keys">` +
           [["V", "Camera on / off"], ["Z", "Zoom 1× / 2× / 4×"], ["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
-            ["F", "Fullscreen"], ["D", "Info panel"], ["1–9", "Stages and modes"]]
+            ["F", "Fullscreen"], ["D", "Info panel"], ["1–9, 0", "Stages and modes"]]
             .map(([k, l]) => `<dt><kbd>${k}</kbd></dt><dd>${l}</dd>`).join("") +
           `</dl>`
         );
