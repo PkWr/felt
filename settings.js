@@ -35,7 +35,9 @@
 
     // Body
     { id: "ctrlSource", type: "select", label: "Source", default: "perform", param: "src", after: "source",
-      options: [["perform", "Performer in place (synthetic)"], ["synth", "Walker, travelling (synthetic)"], ["bvh", "BVH file"], ["live", "Live feed"]] },
+      options: [["perform", "Performer in place (synthetic)"], ["camera", "Device camera (body and hands)"], ["synth", "Walker, travelling (synthetic)"], ["bvh", "BVH file"], ["live", "Live feed"]] },
+    { id: "ctrlCamPv", type: "switch", label: "Show camera picture", default: true, param: "campv", after: "campv",
+      help: "A small mirrored picture in the corner, so you can see what the tracking sees." },
     { id: "ctrlDrag", type: "range", label: "Robe drag", min: 0, max: 100, step: 1, default: 60, int: true, format: "percent", param: "drag",
       help: "Stands in for the felted robe: holds back hands, feet and the hem." },
     { id: "ctrlSpread", type: "range", label: "Gesture spread", min: 1, max: 3, step: 0.05, default: 1.6, format: "times", param: "spread",
@@ -70,7 +72,7 @@
       { section: "Dye", items: ["ctrlPal", "ctrlCycle", "ctrlCycleSec"] },
     ] },
     { tab: "body", label: "Body", icon: "animation", blocks: [
-      { section: "Motion data", items: ["ctrlSource", { widget: "bvh" }] },
+      { section: "Motion data", items: ["ctrlSource", { widget: "camera" }, "ctrlCamPv", { widget: "bvh" }] },
       { section: "Robe and gesture", items: ["ctrlDrag", "ctrlSpread", "ctrlSpeed", "ctrlDist"] },
     ] },
     { tab: "show", label: "Show", icon: "slideshow", group: true, blocks: [
@@ -294,6 +296,11 @@
         return MODE_BTN([["card", "1 Card", "tune"], ["lay", "2 Lay out", "layers"], ["wet", "3 Wet", "blur_on"], ["rub", "4 Rub", "scatter_plot"], ["full", "5 Full", "contrast"]]);
       case "free":
         return MODE_BTN([["fibres", "6 Fibres", "gradient"], ["felt", "7 Felt", "scatter_plot"], ["field", "8 Field", "blur_on"]]);
+      case "camera":
+        return (
+          `<div class="cp-btns"><button type="button" class="cp-btn" id="cpCamera" title="Track your body and hands with this device's camera. Same as V">Camera on / off</button></div>` +
+          `<p class="cp-note">Body and hand tracking runs in the browser on this device. Nothing is recorded, saved or sent.</p>`
+        );
       case "bvh":
         return (
           `<div class="cp-btns"><button type="button" class="cp-btn" id="cpBvh" title="Load a BVH motion-capture file. Nothing is uploaded. You can also drop one onto the picture">Load BVH file…</button></div>` +
@@ -321,7 +328,7 @@
       case "keys":
         return (
           `<dl class="cp-keys">` +
-          [["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
+          [["V", "Camera on / off"], ["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
             ["F", "Fullscreen"], ["D", "Info panel"], ["1–8", "Stages and modes"]]
             .map(([k, l]) => `<dt><kbd>${k}</kbd></dt><dd>${l}</dd>`).join("") +
           `</dl>`

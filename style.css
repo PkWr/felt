@@ -1447,3 +1447,5 @@ body.reel-bar-on #reelCaption { bottom: calc(clamp(16px, 2.6vh, 40px) + 48px); }
 #stage { background: #14120f; transition: background-color 0.3s ease; }
 #stage canvas { object-fit: contain; }
 body.drop-on::after { content: "Drop a BVH motion file — nothing is uploaded"; }
+#camPreview { position: fixed; top: 16px; left: 16px; width: 180px; z-index: 20; transform: scaleX(-1); border-radius: 6px; opacity: 0.85; pointer-events: none; }
+#camPreview[hidden] { display: none; }

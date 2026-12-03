@@ -139,9 +139,60 @@ window.felt={
   if(S.src!=='live')setSrc('live')},
  loadBVH
 };
-function getFrame(dt){const F=S.src==='bvh'&&B?bvh(dt):S.src==='live'&&live?live:S.src==='synth'?synth(dt):perform(dt);
+function getFrame(dt){const F=S.src==='camera'&&CAM.on?camFrame(dt):S.src==='bvh'&&B?bvh(dt):S.src==='live'&&live?live:S.src==='synth'?synth(dt):perform(dt);
  if(S.spread!==1){const r=F.pts[F.root];F.pts=F.pts.map(p=>[r[0]+(p[0]-r[0])*S.spread,r[1]+(p[1]-r[1])*S.spread,r[2]+(p[2]-r[2])*S.spread])}
  return F}
+
+/* ---------- device camera: body and hand tracking in the browser (MediaPipe, self-hosted in vendor/; nothing leaves the device) ---------- */
+const CAM={on:false,video:null,pose:null,hands:null,stream:null,loading:false,lastT:-1,last:null,nHands:0};
+const CAM_PARENT=[-1,0,1,1,3,4,5,1,7,8,9,0,11,12,0,14,15,5,5,5,5,5,9,9,9,9,9];
+const CAM_GROUP=[0,0,0,1,1,1,1,1,1,1,1,2,2,2,2,2,2,1,1,1,1,1,1,1,1,1,1];
+const CAM_WEIGHT=[.1,.2,.4,.3,.6,1,1,.3,.6,1,1,.2,.5,.9,.2,.5,.9,1,1,1,1,1,1,1,1,1,1];
+const TIPS=[4,8,12,16,20];
+function camFrame(dt){
+ const v=CAM.video;
+ if(v&&v.readyState>=2&&v.currentTime!==CAM.lastT){
+  CAM.lastT=v.currentTime;const now=performance.now();
+  const r=CAM.pose.detectForVideo(v,now),wl=r.worldLandmarks&&r.worldLandmarks[0],il=r.landmarks&&r.landmarks[0];
+  if(wl){
+   const c=l=>[-l.x,.95-l.y,-S.dist-l.z],m=(a,b)=>mix(c(wl[a]),c(wl[b]),.5);
+   const P=[m(23,24),m(11,12),c(wl[0]),c(wl[11]),c(wl[13]),c(wl[15]),c(wl[19]),c(wl[12]),c(wl[14]),c(wl[16]),c(wl[20]),c(wl[23]),c(wl[25]),c(wl[27]),c(wl[24]),c(wl[26]),c(wl[28])];
+   const tips=[[],[]];CAM.nHands=0;
+   if(CAM.hands){const h=CAM.hands.detectForVideo(v,now);
+    (h.worldLandmarks||[]).forEach((hw,k)=>{const hi=h.landmarks[k];if(!hi||!il)return;
+     const side=Math.abs(hi[0].x-il[15].x)<Math.abs(hi[0].x-il[16].x)?0:1;if(tips[side].length)return;CAM.nHands++;
+     const w=P[side?9:5];tips[side]=TIPS.map(t=>[w[0]-(hw[t].x-hw[0].x),w[1]-(hw[t].y-hw[0].y),w[2]-(hw[t].z-hw[0].z)])})}
+   for(const sd of [0,1])if(!tips[sd].length)tips[sd]=TIPS.map(()=>P[sd?9:5].slice());
+   CAM.last=P.concat(tips[0],tips[1]);
+  }
+ }
+ if(!CAM.last){const F=perform(dt);F.info='Camera on · looking for a body (showing the performer)';return F}
+ return{pts:CAM.last.map(p=>p.slice()),parent:CAM_PARENT,group:CAM_GROUP,weight:CAM_WEIGHT,heading:0,root:0,info:`Camera · 17 body points + fingertips · ${CAM.nHands} hand${CAM.nHands===1?'':'s'} found`};
+}
+async function mkTask(mp,cls,fs,model,extra){
+ try{return await cls.createFromOptions(fs,{baseOptions:{modelAssetPath:model,delegate:'GPU'},runningMode:'VIDEO',...extra})}
+ catch(e){return await cls.createFromOptions(fs,{baseOptions:{modelAssetPath:model,delegate:'CPU'},runningMode:'VIDEO',...extra})}
+}
+async function startCamera(){
+ if(CAM.loading||CAM.on)return;CAM.loading=true;msg('Starting the camera…');
+ try{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Error('this browser has no camera access here (it needs https)');
+  CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
+  if(!CAM.video){const v=document.createElement('video');v.id='camPreview';v.muted=true;v.playsInline=true;v.setAttribute('aria-label','Camera picture');document.body.appendChild(v);CAM.video=v}
+  CAM.video.srcObject=CAM.stream;await CAM.video.play();
+  if(!CAM.pose){msg('Loading body and hand tracking (about 30 MB, once)…');
+   const mp=await import(new URL('vendor/mediapipe/vision_bundle.mjs',location.href).href);
+   const fs=await mp.FilesetResolver.forVisionTasks(new URL('vendor/mediapipe/wasm',location.href).href);
+   CAM.pose=await mkTask(mp,mp.PoseLandmarker,fs,'vendor/mediapipe/pose_landmarker_lite.task',{numPoses:1});
+   CAM.hands=await mkTask(mp,mp.HandLandmarker,fs,'vendor/mediapipe/hand_landmarker.task',{numHands:2}).catch(()=>null)}
+  CAM.on=true;CAM.last=null;setSrc('camera');camPreview();
+  msg('Camera on. Tracking runs on this device: nothing is recorded or sent. Move your arms and hands.');
+ }catch(err){msg('Could not start the camera: '+(err.message||err));stopCamera()}
+ CAM.loading=false;updBar();
+}
+function stopCamera(){CAM.on=false;if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;if(CAM.video)CAM.video.srcObject=null;camPreview();if(S.src==='camera')setSrc('perform');updBar()}
+function camPreview(){if(CAM.video)CAM.video.hidden=!(CAM.on&&S.campv)}
+const toggleCamera=()=>CAM.on?stopCamera():startCamera();
 
 /* ---------- robe hem: lagging ring hung from the hips ---------- */
 const HEM=8;let hem=null;
@@ -297,13 +348,14 @@ const AFTER={
  auto(){if(S.auto){clearArt();stT=0;setMode('card')}updBar()},
  palette(){dyeK=null;stage.style.background=PAL[S.pal].bg;clearArt()},
  cycle(){cyT=0;if(!S.cycle)dyeK=null},
- source(){if(S.src==='bvh'&&!B){msg('Load a BVH file first. Showing the performer until then.');setSrc('perform')}else if(S.src==='live'&&!live){msg('No live feed yet: a relay has to call felt.push(). Showing the performer until then.');setSrc('perform')}else setSrc(S.src)},
- clear(){clearArt();prevS=null;fp=[]}
+ source(){if(S.src==='camera'){if(!CAM.on)startCamera();return}if(CAM.on)stopCamera();if(S.src==='bvh'&&!B){msg('Load a BVH file first. Showing the performer until then.');setSrc('perform')}else if(S.src==='live'&&!live){msg('No live feed yet: a relay has to call felt.push(). Showing the performer until then.');setSrc('perform')}else setSrc(S.src)},
+ clear(){clearArt();prevS=null;fp=[]},
+ campv(){camPreview()}
 };
 function onPanel(e){const s=FS.byId[e.target.id];readAll();updVals();if(s&&s.after&&e.type==='change')AFTER[s.after]()}
 panel.addEventListener('input',onPanel);panel.addEventListener('change',onPanel);
 function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0]}
-function setSrc(v){S.src=v;const el=$('#ctrlSource');if(el)el.value=v;disp=null}
+function setSrc(v){S.src=v;const el=$('#ctrlSource');if(el)el.value=v;disp=null;prevS=null}
 panel.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){stT=0;setMode(b.dataset.mode)}});
 const clearAll=()=>AFTER.clear();
 const togglePanel=on=>{panel.classList.toggle('hidden',on===undefined?!panel.classList.contains('hidden'):!on)};
@@ -320,7 +372,7 @@ prof.onchange=()=>{const q=new URLSearchParams(location.search);q.delete('previe
 /* BVH files: button, bottom bar or drop onto the picture. Nothing is uploaded. */
 const fileIn=document.createElement('input');fileIn.type='file';fileIn.accept='.bvh,text/plain';fileIn.hidden=true;document.body.appendChild(fileIn);
 const readFile=f=>{if(!f)return;f.text().then(t=>{try{loadBVH(t,f.name)}catch(err){msg('Could not read that BVH: '+err.message)}})};
-$('#cpBvh').onclick=()=>fileIn.click();fileIn.onchange=()=>readFile(fileIn.files[0]);
+$('#cpBvh').onclick=()=>fileIn.click();$('#cpCamera').onclick=toggleCamera;fileIn.onchange=()=>readFile(fileIn.files[0]);
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop-on')});
 addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop-on')});
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop-on');readFile(e.dataTransfer.files[0])});
@@ -337,11 +389,12 @@ $('#diagVersion').textContent=($('#feltVersion')||{}).textContent||'';$('#diagSt
 
 /* Bottom bar (as Spot's #touchBar): not on the Igloo walls */
 const BAR_UI=!PROFILE.walls||PREVIEW;let barT=null;
-function updBar(){const b=$('#tbProcess');if(b)b.setAttribute('aria-pressed',String(!!S.auto))}
+function updBar(){const b=$('#tbProcess');if(b)b.setAttribute('aria-pressed',String(!!S.auto));const c=$('#tbCamera');if(c)c.setAttribute('aria-pressed',String(CAM.on))}
 function showBar(){const bar=$('#touchBar');if(!bar)return;bar.style.opacity='1';bar.style.pointerEvents='auto';clearTimeout(barT);
  barT=setTimeout(()=>{if(bar.matches(':hover, :focus-within'))return showBar();bar.style.opacity='0';bar.style.pointerEvents='none'},3000)}
 if(BAR_UI){const bar=document.createElement('div');bar.id='touchBar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Display controls');
  const mk=(id,label,icon,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.innerHTML=`${FS.iconSvg(icon,22)}<span>${label}</span>`;b.addEventListener('click',e=>{e.stopPropagation();fn();showBar()});bar.appendChild(b)};
+ mk('tbCamera','Camera','videocam',toggleCamera);
  mk('tbBvh','Motion file','view_in_ar',()=>fileIn.click());
  mk('tbProcess','Process','layers',()=>setInput('ctrlAuto',!S.auto));
  mk('tbClear','Clear','restart_alt',clearAll);
@@ -368,14 +421,14 @@ if(PREVIEW){document.body.classList.add('preview-pan');let t0=performance.now();
  const pan=now=>{const sw=stage.offsetWidth,room=Math.max(0,sw-innerWidth),k=.5+.5*Math.sin((now-t0)/90000*TAU);stage.style.transform=`translateX(${-room*k}px)`;requestAnimationFrame(pan)};requestAnimationFrame(pan)}
 if(PROFILE_KEY!=='desktop')document.body.classList.add('stage-'+PROFILE_KEY);
 
-/* Keys: C controls, P pause, A process, X clear, K skeleton, F fullscreen, D info, 1–8 modes */
+/* Keys: V camera, C controls, P pause, A process, X clear, K skeleton, F fullscreen, D info, 1–8 modes */
 const KEYMODES=['card','lay','wet','rub','full','fibres','felt','field'];
 addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range'&&e.target.type!=='checkbox')return;
  if(document.documentElement.classList.contains('show-start'))return;
  const k=e.key.toLowerCase();
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
- else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();
+ else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
  else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}
 });

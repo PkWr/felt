@@ -68,7 +68,7 @@
   <section>
     <h2>The body</h2>
     <p>The robe limits travel, so arms, torso and steps in place are the main sources of data. Robe drag holds back hands, feet and a hanging hem; gesture spread enlarges small movements; room drift turns the piece slowly around the room.</p>
-    <p>Until the motion capture is connected, the body is synthetic: a scripted performer, not real capture. Any BVH file can be loaded or dropped onto the picture. A live feed can call <code>felt.push(points)</code> each frame with joints as [x, y, z] in metres, y up, viewer at the centre.</p>
+    <p>Until the motion capture is connected, the body is synthetic (a scripted performer, not real capture) or comes from the device camera, which tracks body and hands in the browser. Any BVH file can be loaded or dropped onto the picture. A live feed can call <code>felt.push(points)</code> each frame with joints as [x, y, z] in metres, y up, viewer at the centre.</p>
   </section>
   <section>
     <h2>Details</h2>
@@ -81,7 +81,7 @@
   </section>
   <section>
     <h2>Privacy</h2>
-    <p>Felt has no accounts, no sign-in, no cookies and no ads. It runs in your web browser. Motion files you load stay on your device: they are read in the browser and nothing is uploaded. The site is served by GitHub Pages, and visits are counted with <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a> as daily totals, with no personal data.</p>
+    <p>Felt has no accounts, no sign-in, no cookies and no ads. It runs in your web browser. Motion files you load stay on your device: they are read in the browser and nothing is uploaded. <strong>Camera.</strong> If you turn the camera on, your browser asks first. Body and hand tracking (Google&rsquo;s MediaPipe, served from this site) runs on your device; the picture is not recorded, saved or sent anywhere, and it stops when you turn the camera off. The site is served by GitHub Pages, and visits are counted with <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a> as daily totals, with no personal data.</p>
   </section>
   <section>
     <h2>Rights</h2>

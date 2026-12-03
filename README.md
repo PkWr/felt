@@ -13,13 +13,14 @@ Felt is a motion tool for the Felt research project (Patrick Walker and Agnete S
 
 ## Using it
 
-- **C** controls · **P** pause · **A** run the process · **X** clear · **K** skeleton · **F** fullscreen · **D** info panel · **1–8** stages and modes
-- A bar at the bottom (Motion file · Process · Clear · Controls · About) appears when you move the mouse or tap.
+- **V** camera · **C** controls · **P** pause · **A** run the process · **X** clear · **K** skeleton · **F** fullscreen · **D** info panel · **1–8** stages and modes
+- A bar at the bottom (Camera · Motion file · Process · Clear · Controls · About) appears when you move the mouse or tap.
 - **Keep layers** stops all fading; **Cycle dyes** changes colour on a timer without clearing, so passes build up in layers.
 
 ## Motion data
 
 - Default: a synthetic performer working in place (steps, sway, arm gestures). It is scripted, not real capture.
+- **Device camera (V):** body and hand tracking in the browser with MediaPipe Tasks Vision 0.10.21 (`vendor/mediapipe/`, self-hosted with its pose-lite and hand models, so it also works offline on the Igloo machine). Needs https or localhost, and a local web server rather than opening the file directly.
 - **BVH files:** load from the Body tab or drop onto the picture. Nothing is uploaded.
 - **Live:** call `felt.push(points)` each frame with joints as `[x, y, z]` in metres, y up, viewer at the origin. A relay from the mocap system is still to be built.
 
@@ -31,6 +32,7 @@ Felt is a motion tool for the Felt research project (Patrick Walker and Agnete S
 | `settings.js` | Every control (label, range, default) and the panel builder, in the same shape as Spot's |
 | `about.html` | About & credits, also shown in the yellow side strip |
 | `vendor/fonts/` | IBM Plex Mono italic (SIL OFL) |
+| `vendor/mediapipe/` | MediaPipe Tasks Vision bundle, wasm and models (Apache-2.0) |
 
 No build step: the files are served as they are, for example by GitHub Pages.
 
