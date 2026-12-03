@@ -251,7 +251,7 @@ function field(sp,pp){
  ax.lineWidth=.8*dpr;paths.forEach((pa,g)=>{ax.globalAlpha=g===3?.05:.25;ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1;
 }
 /* ---------- felting stages ---------- */
-const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],keratin:['Keratin','Free mode: odour (green specks) and bacteria (pink rods) drift through the room. Gestures waft the odour far; bacteria are slow and multiply in open air; the fibre the body lays down draws it in and locks it, so the denser the felt, the cleaner the air.']};
+const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],keratin:['Keratin','Free mode: odour (green specks) and bacteria (small mauve-grey rods) drift through the room. Gestures waft the odour far; bacteria are slow and multiply in open air; the fibre the body lays down draws it in and locks it, so the denser the felt, the cleaner the air.']};
 const PROC=['card','lay','wet','rub','full'];
 const hexA=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
 function card(sp,pp,grp){
@@ -328,20 +328,20 @@ function keratin(sp,pp,grp){
   o.x+=o.vx*dpr;o.y+=o.vy*dpr;
   if(o.x<0||o.x>=W){if(S.proj==='wrap')o.x=(o.x+W)%W;else{o.vx*=-1;o.x=Math.min(W-1,Math.max(0,o.x))}}
   if(o.y<0||o.y>=H){o.vy*=-1;o.y=Math.min(H-1,Math.max(0,o.y))}
-  if(Math.random()<Math.min(o.b?.2:.5,d*(o.b?.02:.06))){o.dead=true;if(o.b){lockB.moveTo(o.x+2.2*dpr,o.y);lockB.arc(o.x,o.y,2.2*dpr,0,TAU)}else lockO.rect(o.x-r/2,o.y-r/2,r,r)}
+  if(Math.random()<Math.min(o.b?.2:.5,d*(o.b?.02:.06))){o.dead=true;if(o.b){lockB.moveTo(o.x+1.4*dpr,o.y);lockB.arc(o.x,o.y,1.4*dpr,0,TAU)}else lockO.rect(o.x-r/2,o.y-r/2,r,r)}
   else if(o.b&&nB+born.length<baN*1.6&&Math.random()<.0025/(1+d*20))born.push(odSpawn(true,o.x+(Math.random()-.5)*4*dpr,o.y+(Math.random()-.5)*4*dpr));
  }
  OD=OD.filter(o=>!o.dead).concat(born);
  nO=0;nB=0;for(const o of OD)o.b?nB++:nO++;
  odStat=[nO/odN,nB/baN];
- const P=dye();ax.globalAlpha=.9;ax.fillStyle=P[1];ax.fill(lockO);ax.strokeStyle=P[2];ax.lineWidth=.9*dpr;ax.stroke(lockB);ax.globalAlpha=1;
+ const P=dye();ax.globalAlpha=.9;ax.fillStyle=P[1];ax.fill(lockO);ax.globalAlpha=.55;ax.strokeStyle=P[3];ax.lineWidth=.7*dpr;ax.stroke(lockB);ax.globalAlpha=1;
 }
 function drawOdour(){
  if(S.mode!=='keratin'||!OD.length)return;
  const r=1.6*dpr,rods=new Path2D();ox.globalAlpha=.55;ox.fillStyle='#b5c27a';
  for(const o of OD){if(!o.b){ox.fillRect(o.x-r/2,o.y-r/2,r,r);continue}
-  const cx=Math.cos(o.a)*2.4*dpr,cy=Math.sin(o.a)*2.4*dpr;rods.moveTo(o.x-cx,o.y-cy);rods.lineTo(o.x+cx,o.y+cy)}
- ox.globalAlpha=.8;ox.strokeStyle='#d08fb8';ox.lineCap='round';ox.lineWidth=2*dpr;ox.stroke(rods);ox.lineCap='butt';ox.globalAlpha=1;
+  const cx=Math.cos(o.a)*1.3*dpr,cy=Math.sin(o.a)*1.3*dpr;rods.moveTo(o.x-cx,o.y-cy);rods.lineTo(o.x+cx,o.y+cy)}
+ ox.globalAlpha=.5;ox.strokeStyle='#9c8494';ox.lineCap='round';ox.lineWidth=1.2*dpr;ox.stroke(rods);ox.lineCap='butt';ox.globalAlpha=1;
 }
 const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,keratin};
 
