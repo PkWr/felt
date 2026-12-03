@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Felt</title>
+<!-- Load style.css / app.js with a timestamp so browsers (phones especially)
+     never run a cached old copy — GitHub Pages lets them cache for 10 min. -->
+<script>document.write('<link rel="stylesheet" href="style.css?t=' + Date.now() + '">');</script>
+<noscript><link rel="stylesheet" href="style.css"></noscript>
+<!-- Visit counts: GoatCounter (no cookies, no personal data). Scene
+     settings are left out of the counted address; only which kind of
+     link it was (?reel, ?scene, ?stage, ?bar). -->
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var tags = ["reel", "scene", "stage", "bar"].filter(function (k) { return q.has(k); });
+    var path = location.host + location.pathname + (tags.length ? "?" + tags.join("&") : "");
+    window.goatcounter = { path: function () { return path; } };
+  })();
+</script>
+<script data-goatcounter="https://pkwr.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</head>
+<body>
+  <!-- Start screen: a plain visit (no ?stage / ?scene / ?reel … in the
+       address) opens on a single "open" circle. Links to a particular look,
+       the showreel or the Igloo skip it and go straight in. -->
+  <script>if (!location.search) document.documentElement.classList.add("show-start");</script>
+  <div id="startScreen">
+    <button type="button" id="startOpen" aria-label="Open Felt">open</button>
+    <!-- Version: the one place it is set; app.js reads it for the Info panel. Bump it with each changelog entry. -->
+    <a class="start-version" id="feltVersion" href="https://github.com/PkWr/felt" title="Source">v0.2</a>
+    <!-- Side strip, as on pkwr.github.io/projects: yellow, "Felt · About"
+         set sideways. Rolling over (or clicking / tapping) it slides the
+         About panel out; its text is read from about.html (one copy). -->
+    <div class="start-drawer" id="startDrawer">
+      <button type="button" class="start-strip" id="startStrip" aria-expanded="false" aria-controls="startPanel" aria-label="About Felt">
+        <span class="strip-label">Felt · About</span>
+        <span class="strip-icon" aria-hidden="true">+</span>
+      </button>
+      <aside class="start-panel" id="startPanel" aria-label="About Felt">
+        <div class="sa-content" id="startAboutContent"><p><a href="about.html">About Felt</a></p></div>
+        <footer class="sp-foot"><span>© 2026 pkwr</span><a href="about.html">Open as a page</a></footer>
+      </aside>
+    </div>
+  </div>
+
+  <main id="stage">
+    <canvas id="art"></canvas>
+    <canvas id="ov"></canvas>
+  </main>
+
+
+  <div id="diagnostics" class="hidden">
+    <button type="button" id="diagClose" class="diag-close" title="Hide (D)" aria-label="Hide info panel">×</button>
+    <div><span class="k">version</span> <span id="diagVersion">—</span></div>
+    <div><span class="k">stage</span> <span id="diagStage">—</span></div>
+    <div><span class="k">source</span> <span id="diagSource">—</span></div>
+    <div><span class="k">mode</span> <span id="diagMode">—</span></div>
+    <div><span class="k">process</span> <span id="diagProcess">—</span></div>
+    <div><span class="k">dye</span> <span id="diagDye">—</span></div>
+    <div><span class="k">frame rate</span> <span id="diagFps">—</span></div>
+    <div id="diagPaused" class="paused-line hidden">PAUSED (press P to resume)</div>
+    <div id="diagWarning" class="warn-line hidden"></div>
+    <div class="hint">press D to hide, C for controls, P to pause, A to run the process, X to clear, K for the skeleton, F for fullscreen, 1–8 for stages and modes</div>
+  </div>
+
+
+  <!-- Controls panel: built at load from settings.js — the one list of
+       every setting (see buildPanel() there). -->
+  <div id="controls" class="hidden"></div>
+
+  <script>
+    (function () {
+      if (!document.documentElement.classList.contains("show-start")) return;
+      var root = document.documentElement;
+            var btn = document.getElementById("startOpen");
+      function open() {
+        if (!root.classList.contains("show-start")) return;
+        root.classList.add("start-leaving");
+        setTimeout(function () { root.classList.remove("show-start", "start-leaving"); }, 500);
+      }
+      btn.addEventListener("click", open);
+      // About panel: opens when the strip is rolled over, focused, clicked or
+      // tapped; closes when the mouse leaves it, on the strip again, Escape,
+      // or a click / tap elsewhere.
+      var drawer = document.getElementById("startDrawer");
+      var strip = document.getElementById("startStrip");
+      function setAbout(on) {
+        drawer.classList.toggle("is-open", on);
+        strip.setAttribute("aria-expanded", String(on));
+      }
+      // Phones fire a pretend rollover (and mouse-leave) around a tap — ignore
+      // those so the tap itself decides.
+      var lastTouch = 0;
+      window.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse") lastTouch = Date.now(); }, true);
+      var touchy = function () { return Date.now() - lastTouch < 800; };
+      var openedAt = 0;
+      strip.addEventListener("mouseenter", function () { if (!touchy() && !drawer.classList.contains("is-open")) { openedAt = Date.now(); setAbout(true); } });
+      drawer.addEventListener("mouseleave", function () { if (!touchy()) setAbout(false); });
+      // Desktop: rolling onto the open circle tucks the About away, so the
+      // window onto the motion is clear.
+      document.getElementById("startOpen").addEventListener("mouseenter", function () { if (!touchy()) setAbout(false); });
+      strip.addEventListener("click", function () {
+        // a click straight after the rollover opened it shouldn't close it again
+        if (Date.now() - openedAt < 400) return;
+        setAbout(!drawer.classList.contains("is-open"));
+      });
+      window.addEventListener("keydown", function (e) { if (e.key === "Escape") setAbout(false); });
+      document.getElementById("startScreen").addEventListener("pointerdown", function (e) {
+        if (!drawer.contains(e.target)) setAbout(false);
+      });
+      // Fill the drawer from about.html (the one copy of the About text).
+      fetch("about.html").then(function (r) { return r.text(); }).then(function (html) {
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        var main = doc.querySelector("main");
+        if (!main) return;
+        main.querySelectorAll("footer, .eyebrow").forEach(function (n) { n.remove(); });
+        main.querySelectorAll('a[href="index.html"]').forEach(function (n) { n.remove(); });
+        document.getElementById("startAboutContent").innerHTML = main.innerHTML;
+        // Phones: the panel covers the circle, so it carries its own way in.
+        // Summary first, then an open circle and "More about Felt"; the rest
+        // unfolds below, with a second open circle at the end.
+        // (Built on every screen; CSS shows it only where the panel is wide
+        // enough to cover the circle — narrow screens and narrow windows.)
+        var box = document.getElementById("startAboutContent");
+        var first = box.querySelector("section");
+        if (!first) return;
+        box.classList.add("is-short");
+        var circle = function () {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "sa-open"; b.textContent = "open";
+          b.addEventListener("click", function () { setAbout(false); open(); });
+          return b;
+        };
+        var more = document.createElement("button");
+        more.type = "button"; more.className = "sa-more"; more.textContent = "More about Felt \u2193";
+        more.addEventListener("click", function () { box.classList.remove("is-short"); more.remove(); });
+        var lead = document.createElement("div");
+        lead.className = "sa-lead";
+        lead.appendChild(circle()); lead.appendChild(more);
+        first.after(lead);
+        var tail = circle(); tail.classList.add("sa-open-end");
+        box.appendChild(tail);
+      }).catch(function () { /* keeps the plain link to about.html */ });
+      // On first open the About panel slides out by itself, so the project is
+      // introduced before the circle. Leaving it, Escape, the strip or a click
+      // outside closes it as usual.
+      setTimeout(function () {
+        if (root.classList.contains("show-start") && !drawer.classList.contains("is-open")) setAbout(true);
+      }, 700);
+      // Enter or Space opens it too, without having to tab to the button first.
+      window.addEventListener("keydown", function (e) {
+        if ((e.key === "Enter" || e.key === " ") && root.classList.contains("show-start") && e.target === document.body) {
+          e.preventDefault();
+          open();
+        }
+      });
+    })();
+  </script>
+  <script>document.write('<script src="settings.js?t=' + Date.now() + '"><\/script>');</script>
+  <script>document.write('<script src="app.js?t=' + Date.now() + '"><\/script>');</script>
+</body>
+</html>

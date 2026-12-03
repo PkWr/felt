@@ -1,0 +1,1449 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+#stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#stage canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* phone: letterboxes the 9:16 stage; desktop: stage already matches the window, so this is a no-op */
+}
+
+/* 3D forms layer sits over the picture; with "Behind: black" the flat
+   picture underneath is hidden (it keeps running, just not shown). */
+#stage #forms3d { z-index: 3; }
+
+/* Igloo: always-on credit, set in stage pixels like the phone remote QR
+   (positionCredit scales it to the screen) and sitting just right of it.
+   No Live student photos switch on the Igloo. */
+#spotCredit { display: none; }
+body.stage-igloo #spotCredit {
+  display: block; position: fixed; left: 264px; bottom: 16px; z-index: 25; pointer-events: none;
+  padding: 10px; border-radius: 14px; text-align: center;
+  background: var(--spot-yellow); color: #000;
+  font: 600 14px system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+#spotCredit .credit-name { margin: 0 0 6px; font-size: 12px; }
+#spotCredit .credit-codes { display: flex; gap: 10px; justify-content: center; }
+#spotCredit figure { margin: 0; }
+#spotCredit .credit-qr { display: block; width: 90px; }
+#spotCredit .credit-qr svg rect[fill="white"], #spotCredit .credit-qr svg rect[fill="#ffffff"] { fill: transparent; }
+#spotCredit .credit-qr svg { display: block; width: 100%; height: auto; }
+#spotCredit figcaption { margin-top: 4px; font-size: 12px; }
+body.stage-igloo .cp-row:has(#ctrlLiveMode) { display: none; }
+#stage #forms3d[hidden] { display: none; }
+#stage.forms-only #canvasA,
+#stage.forms-only #canvasB { visibility: hidden; }
+
+/* top layer starts transparent; app.js crossfades opacity between the two */
+#canvasB {
+  opacity: 0;
+}
+
+#diagnostics {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #0f0;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  border-radius: 6px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+#diagnostics.hidden {
+  display: none;
+}
+
+#diagnostics .paused-line {
+  margin-top: 4px;
+  color: #ff0;
+  font-weight: bold;
+}
+
+#diagnostics .paused-line.hidden {
+  display: none;
+}
+
+#diagnostics .warn-line {
+  margin-top: 4px;
+  max-width: 260px;
+  color: #f66;
+  font-weight: bold;
+}
+
+#diagnostics .warn-line.hidden {
+  display: none;
+}
+
+#diagnostics .k {
+  display: inline-block;
+  width: 56px;
+  color: #6f6;
+  opacity: 0.7;
+}
+
+#diagEffect.error {
+  color: #f66;
+  font-weight: bold;
+}
+
+#diagnostics .hint {
+  margin-top: 4px;
+  color: #fff;
+  opacity: 0.4;
+  font-size: 10px;
+}
+
+#brandLockup {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  max-width: 220px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+#brandLockup.hidden {
+  display: none;
+}
+
+#brandLockup img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ?preview: stage at full window height, panned by app.js (startPreviewPan).
+   Canvas aspect already matches the stage box, so fill rather than contain. */
+body.preview-pan #stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: calc(100vh * var(--stage-aspect, 1));
+  will-change: transform;
+}
+
+body.preview-pan #stage canvas {
+  object-fit: fill;
+}
+
+/* Info panel close button — the panel itself ignores clicks, the button doesn't. */
+#diagnostics {
+  padding-right: 40px;
+  max-width: calc(100vw - 32px);
+}
+
+#diagnostics .diag-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font: 20px/32px system-ui, -apple-system, sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#diagnostics .diag-close:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Touch screens: sit the info panel above the touch button bar. */
+@media (pointer: coarse) {
+  #diagnostics {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    left: 12px;
+  }
+}
+
+/* ===================================================================
+   Controls panel (v2) — tabs, cards, switches, chips, two-handle ranges.
+   Desktop: floating side panel. Touch / narrow: bottom sheet (below).
+   =================================================================== */
+#controls {
+  --cp-bg: #121315;
+  --cp-surface: #17191c;
+  --cp-sunk: #0e0f11;
+  --cp-line: #2a2d31;
+  --cp-line-strong: #3a3d42;
+  --cp-text: #ececec;
+  --cp-muted: #a3a3a3;
+  --cp-accent: #ffe100;
+  --cp-accent-bg: #3a3410;
+  --cp-accent-line: #8f7d1a;
+
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--cp-bg);
+  color: var(--cp-text);
+  border: 1px solid var(--cp-line);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  font-size: 14px;
+  line-height: 1.4;
+  z-index: 30;
+  overflow: hidden;
+}
+
+#controls.hidden { display: none; }
+
+#controls [hidden] { display: none !important; }
+
+#controls svg { display: block; }
+
+/* --- header ------------------------------------------------------ */
+#controls .cp-grab { display: none; }
+
+#controls .cp-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 8px 16px;
+}
+
+#controls .cp-title { flex: 1; min-width: 0; }
+/* On the display the camera lives in the header; its switch stays in the page (hidden) so everything still syncs. */
+#controls:has(#cpCamera) .cp-row:has(#ctrlCamera) { display: none; }
+
+#controls h2 { margin: 0; font-size: 15px; font-weight: 600; }
+
+#controls .cp-now {
+  font: 12px/1.4 "SF Mono", Menlo, Consolas, monospace;
+  color: var(--cp-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#controls .cp-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--cp-line);
+  border-radius: 22px;
+  background: none;
+  color: var(--cp-text);
+  cursor: pointer;
+}
+
+#controls .cp-icon.cp-close { border-color: transparent; color: var(--cp-muted); }
+#controls .cp-icon:hover { background: rgba(255, 255, 255, 0.06); }
+#controls .cp-icon[aria-pressed="true"] { background: var(--cp-accent-bg); border-color: var(--cp-accent-line); color: var(--cp-accent); }
+
+/* --- tabs -------------------------------------------------------- */
+#controls .cp-tabs {
+  display: flex;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--cp-line);
+}
+
+#controls .cp-tabs button {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--cp-muted);
+  font: 500 11px/1.2 system-ui, -apple-system, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+
+#controls .cp-tabs button:hover { color: var(--cp-text); }
+
+/* Two rows: the look tabs on top, the setup tabs (Source, Show) in a slimmer row below. */
+#controls .cp-tabs { flex-direction: column; }
+#controls .cp-tabrow { display: flex; }
+#controls .cp-tabrow-setup { border-top: 1px solid var(--cp-line); }
+#controls .cp-tabrow-setup button { min-height: 40px; flex-direction: row; justify-content: center; gap: 6px; }
+/* Camera, flip and QR code: icon buttons at the end of the setup row. */
+#controls .cp-tabs .cp-tabtools { flex: none; display: flex; align-items: stretch; gap: 0; padding: 0 2px; }
+#controls .cp-tabs .cp-tabtools button { flex: none; width: 40px; min-height: 40px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; color: var(--cp-muted); align-items: center; justify-content: center; }
+#controls .cp-tabs .cp-tabtools button:hover { color: var(--cp-text); }
+/* Same on-state as a tab: yellow icon with an underline. */
+#controls .cp-tabs .cp-tabtools button[aria-pressed="true"] { color: var(--cp-accent); box-shadow: inset 0 -2px 0 var(--cp-accent); }
+
+#controls .cp-tabs button[aria-current="page"] {
+  color: var(--cp-accent);
+  box-shadow: inset 0 -2px 0 var(--cp-accent);
+}
+
+/* --- body / sections -------------------------------------------- */
+#controls .cp-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px 20px;
+  overscroll-behavior: contain;
+}
+
+#controls .cp-tab { display: none; }
+#controls .cp-tab.is-active { display: block; }
+
+#controls .cp-sec,
+#controls .cp-card {
+  margin-top: 12px;
+  border: 1px solid #24272b;
+  border-radius: 12px;
+  background: var(--cp-surface);
+}
+
+#controls .cp-sec { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+
+#controls .cp-sec h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cp-muted);
+}
+
+#controls .cp-card:has(.cp-card-head .cp-switch:checked) { border-color: #6b5f17; }
+
+#controls .cp-card-head { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 6px; }
+#controls .cp-reset { width: 32px; height: 32px; border-color: transparent; color: var(--cp-muted); }
+
+#controls .cp-card-toggle {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--cp-text);
+  font: 500 15px/1.2 system-ui, -apple-system, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+#controls .cp-card-toggle b { font-weight: 500; flex: none; }
+
+#controls .cp-card-toggle small {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--cp-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#controls .cp-card-toggle [data-icon] { color: var(--cp-muted); transform: rotate(-90deg); transition: transform 0.15s; }
+#controls .cp-card-toggle[aria-expanded="true"] [data-icon] { transform: none; }
+
+#controls .cp-card-body { display: none; padding: 4px 12px 12px; flex-direction: column; gap: 8px; }
+#controls .cp-card.is-open .cp-card-body { display: flex; }
+#controls .cp-when { display: flex; flex-direction: column; gap: 8px; }
+
+#controls .cp-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--cp-muted); }
+
+#controls .cp-field { display: block; margin: 4px 0 0; font-size: 14px; color: var(--cp-text); }
+
+#controls .cp-stat { margin: 0; display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+#controls .cp-stat span:last-child { font-family: "SF Mono", Menlo, Consolas, monospace; text-align: right; }
+
+#controls a { color: var(--cp-accent); }
+#controls a:hover { color: #b6ffbf; }
+#controls .cp-links { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+
+/* --- switch rows -------------------------------------------------- */
+#controls .cp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+#controls input.cp-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  margin: 10px 6px;
+  border-radius: 12px;
+  background: var(--cp-line-strong);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+#controls input.cp-switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #d6d6d6;
+  transition: left 0.15s, background 0.15s;
+}
+
+#controls input.cp-switch:checked { background: var(--cp-accent); }
+#controls input.cp-switch:checked::before { left: 19px; background: #0b0b0b; }
+#controls input.cp-switch:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+
+#controls .cp-hidden-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* --- chips ------------------------------------------------------- */
+#controls .cp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+#controls .cp-chip {
+  position: relative;
+  min-height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #33363b;
+  border-radius: 18px;
+  background: var(--cp-sunk);
+  color: #cfcfcf;
+  font: 500 13px/1 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+
+#controls .cp-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+
+#controls .cp-chip[aria-pressed="true"],
+#controls .cp-chip:has(input:checked) {
+  background: var(--cp-accent-bg);
+  border-color: var(--cp-accent-line);
+  color: var(--cp-accent);
+}
+
+#controls .cp-chip:has(input:focus-visible) { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+
+/* --- buttons & selects -------------------------------------------- */
+#controls .cp-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+#controls .cp-btn {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--cp-line-strong);
+  border-radius: 8px;
+  background: var(--cp-sunk);
+  color: var(--cp-text);
+  font: 500 13px/1 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+
+#controls .cp-btn:hover { border-color: #5a5e64; }
+
+#controls .cp-select { position: relative; }
+
+#controls .cp-select select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 40px 0 12px;
+  border: 1px solid var(--cp-line-strong);
+  border-radius: 10px;
+  background: var(--cp-sunk);
+  color: var(--cp-text);
+  font: 500 14px/1 system-ui, -apple-system, sans-serif;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+#controls .cp-select [data-icon] { position: absolute; right: 12px; top: 12px; color: var(--cp-muted); pointer-events: none; }
+
+/* --- ranges ------------------------------------------------------ */
+#controls .cp-range-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+#controls .cp-range-head .val,
+#controls .cp-range-head > span:last-child { font: 13px/1.4 "SF Mono", Menlo, Consolas, monospace; color: var(--cp-text); }
+
+/* Single slider: the filled part of the track comes from --from/--to,
+   set by app.js (centred sliders fill from the middle). */
+#controls input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  --from: 0%;
+  --to: 0%;
+}
+
+#controls input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #33363b 0 var(--from), var(--cp-accent) var(--from) var(--to), #33363b var(--to) 100%);
+}
+
+#controls input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #33363b 0 var(--from), var(--cp-accent) var(--from) var(--to), #33363b var(--to) 100%);
+}
+
+#controls input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 10px;
+  background: #f4f4f4;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+#controls input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #f4f4f4;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+#controls input[type="range"]:focus-visible { outline: none; }
+#controls input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--cp-accent); }
+#controls input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--cp-accent); }
+
+/* Two-handle slider: the original min & max inputs stacked on one track.
+   Only the thumbs take pointer input, so either can be dragged. */
+#controls .cp-dual { position: relative; height: 32px; --from: 0%; --to: 100%; }
+
+#controls .cp-dual::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #33363b 0 var(--from), var(--cp-accent) var(--from) var(--to), #33363b var(--to) 100%);
+}
+
+#controls .cp-dual input[type="range"] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#controls .cp-dual input[type="range"]::-webkit-slider-runnable-track { background: transparent; }
+#controls .cp-dual input[type="range"]::-moz-range-track { background: transparent; }
+#controls .cp-dual input[type="range"]::-webkit-slider-thumb { pointer-events: auto; cursor: grab; }
+#controls .cp-dual input[type="range"]::-moz-range-thumb { pointer-events: auto; cursor: grab; }
+
+/* --- palettes ---------------------------------------------------- */
+#controls .cp-palettes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+
+#controls .cp-pal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 1px solid #33363b;
+  border-radius: 10px;
+  background: var(--cp-sunk);
+}
+
+#controls .cp-pal:has(.cp-pal-on input:checked) { border-color: var(--cp-accent-line); }
+#controls .cp-pal:not(:has(.cp-pal-on input:checked)) .cp-pal-swatch { opacity: 0.45; }
+
+#controls .cp-pal-swatch { display: block; width: 40px; height: 22px; cursor: pointer; }
+#controls .cp-pal-swatch:first-child input { border-radius: 11px 11px 0 0; }
+#controls .cp-pal-swatch:nth-child(2) input { border-radius: 0 0 11px 11px; }
+
+#controls .cp-pal-swatch input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+#controls .cp-pal-swatch input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+#controls .cp-pal-swatch input[type="color"]::-webkit-color-swatch { border: 0; border-radius: inherit; }
+#controls .cp-pal-swatch input[type="color"]::-moz-color-swatch { border: 0; border-radius: inherit; }
+
+#controls .cp-pal-on {
+  min-width: 44px;
+  min-height: 32px;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  font: 500 13px/1 "SF Mono", Menlo, Consolas, monospace;
+  color: var(--cp-muted);
+  cursor: pointer;
+}
+
+#controls .cp-pal-on input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+#controls .cp-pal-on:has(input:checked) { color: var(--cp-accent); background: var(--cp-accent-bg); }
+#controls .cp-pal-on:has(input:focus-visible) { outline: 2px solid var(--cp-accent); }
+
+/* --- keyboard list ---------------------------------------------- */
+#controls .cp-keys { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 6px 10px; margin: 0; align-items: center; font-size: 13px; }
+#controls .cp-keys dt, #controls .cp-keys dd { margin: 0; }
+#controls .cp-keys dd { color: #cfcfcf; }
+
+#controls kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 2px 6px;
+  border: 1px solid var(--cp-line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--cp-sunk);
+  font: 500 12px/1.4 "SF Mono", Menlo, Consolas, monospace;
+  text-align: center;
+}
+
+/* --- phone / tablet / narrow window: bottom sheet -------------------- */
+@media (pointer: coarse), (max-width: 900px) {
+  #controls {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-width: none;
+    height: min(64vh, 600px);
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+
+  #controls .cp-grab {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  #controls .cp-grab span { display: block; width: 40px; height: 5px; border-radius: 3px; background: #4a4d52; }
+
+  #controls .cp-head { padding-top: 0; }
+  #controls .cp-close { display: none; }
+  #controls .cp-keys-sec { display: none; }
+
+  /* Tabs move to the bottom, within thumb reach. */
+  #controls .cp-tabs {
+    order: 10;
+    border-bottom: 0;
+    border-top: 1px solid var(--cp-line);
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+
+  #controls .cp-tabs button { min-height: 58px; font-size: 11px; }
+  #controls .cp-tabrow-setup button { min-height: 44px; }
+  #controls .cp-tabs button[aria-current="page"] { box-shadow: inset 0 2px 0 var(--cp-accent); }
+
+  /* The sheet covers the touch buttons' corner — hide them while it's open. */
+  body.panel-open #touchBar { display: none !important; }
+}
+
+/* Phone / touch button bar (built in app.js) — matches the controls
+   panel's footer tabs: same dark bar, icon above label, green when on. */
+#touchBar,
+#reelBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  padding: 0 4px max(6px, env(safe-area-inset-bottom));
+  background: #121315;
+  border-top: 1px solid #2a2d31;
+  transition: opacity 0.4s;
+}
+
+#touchBar button,
+#reelBar button {
+  flex: 1;
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px 2px 4px;
+  border: 0;
+  background: none;
+  color: #a3a3a3;
+  font: 500 11px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#touchBar button svg, #reelBar button svg { display: block; }
+#touchBar button:active, #reelBar button:active { color: #ececec; }
+
+#touchBar button[aria-pressed="true"],
+#reelBar button[aria-pressed="true"] {
+  color: #ffe100;
+  box-shadow: inset 0 2px 0 #ffe100;
+}
+
+/* --- Scenes (Show tab) ------------------------------------------- */
+#controls .cp-scenes { display: flex; flex-direction: column; gap: 6px; }
+
+#controls .cp-scene { display: flex; gap: 6px; }
+
+#controls .cp-scene-go {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--cp-line-strong);
+  border-radius: 10px;
+  background: var(--cp-sunk);
+  color: var(--cp-text);
+  font: 500 14px/1.2 system-ui, -apple-system, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+#controls .cp-scene-go span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#controls .cp-scene-go small { font-size: 11px; color: var(--cp-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+#controls .cp-scene-go:hover { border-color: #5a5e64; }
+
+#controls .cp-scene-go[aria-pressed="true"] {
+  background: var(--cp-accent-bg);
+  border-color: var(--cp-accent-line);
+  color: var(--cp-accent);
+}
+
+#controls .cp-scene-del {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--cp-muted);
+  cursor: pointer;
+}
+
+#controls .cp-scene-del:hover { color: var(--cp-text); border-color: var(--cp-line-strong); }
+
+#controls .cp-scene-save { display: flex; gap: 6px; }
+
+#controls input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--cp-line-strong);
+  border-radius: 8px;
+  background: var(--cp-sunk);
+  color: var(--cp-text);
+  font: 14px/1.2 system-ui, -apple-system, sans-serif;
+}
+
+#controls input[type="text"]::placeholder { color: #8a8a8a; }
+#controls input[type="text"]:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 1px; }
+#controls .cp-scene-save .cp-btn { flex: none; }
+
+#controls .cp-scene-share {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--cp-muted);
+  cursor: pointer;
+}
+
+#controls .cp-scene-share:hover { color: var(--cp-text); border-color: var(--cp-line-strong); }
+
+/* --- Share-a-scene dialog ---------------------------------------- */
+#shareDialog {
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid #2a2d31;
+  border-radius: 16px;
+  background: #121315;
+  color: #ececec;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+
+#shareDialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+
+#shareDialog .sd-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+#shareDialog h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#shareDialog .sd-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: #a3a3a3;
+  cursor: pointer;
+}
+
+#shareDialog .sd-close:hover { color: #ececec; background: rgba(255, 255, 255, 0.06); }
+
+/* QR codes scan best dark-on-light with a quiet border, whatever the theme. */
+#shareDialog .sd-qr {
+  aspect-ratio: 1;
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+#shareDialog .sd-qr svg { display: block; width: 100%; height: 100%; }
+#shareDialog .sd-note { margin: 10px 0 12px; font-size: 12px; color: #a3a3a3; }
+#shareDialog .sd-label { display: block; margin-bottom: 6px; font-size: 13px; }
+#shareDialog .sd-row { display: flex; gap: 6px; }
+
+#shareDialog input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #3a3d42;
+  border-radius: 8px;
+  background: #0e0f11;
+  color: #ececec;
+  font: 12px/1.2 "SF Mono", Menlo, Consolas, monospace;
+}
+
+#shareDialog .sd-copy {
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #8f7d1a;
+  border-radius: 8px;
+  background: #3a3410;
+  color: #ffe100;
+  font: 500 13px/1 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+
+
+/* Showreel caption (?reel) — small label, lower left, fades with each look */
+#reelCaption {
+  position: fixed;
+  left: clamp(16px, 2.2vw, 40px);
+  bottom: clamp(16px, 2.6vh, 40px);
+  z-index: 40;
+  padding: 0.45em 0.8em;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font: 500 clamp(13px, 1.05vw, 22px) / 1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+#reelCaption.show { opacity: 1; }
+#reelCaption b { font-weight: 700; margin-right: 0.7em; opacity: 0.6; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { #reelCaption { transition: none; } }
+
+/* Showreel play bar: same style as #touchBar; hidden until the mouse moves. */
+#reelBar { opacity: 0; pointer-events: none; justify-content: center; }
+#reelBar button { flex: 0 1 120px; cursor: pointer; }
+#reelBar button:hover:not(:disabled) { color: #ececec; }
+#reelBar button:disabled { opacity: 0.35; cursor: default; }
+#reelBar button:focus-visible { outline: 2px solid #ffe100; outline-offset: -4px; }
+body.reel-bar-on #reelBar { opacity: 1; pointer-events: auto; }
+body.reel-bar-on #reelCaption { bottom: calc(clamp(16px, 2.6vh, 40px) + 72px); }
+#reelCaption { transition: opacity 0.6s ease, bottom 0.3s ease; }
+body.reel:not(.reel-bar-on) { cursor: none; }
+#reelBar #rbVersion {
+  position: absolute;
+  right: 16px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  color: #8a8a8a;
+  font: 11px/1.2 ui-monospace, Menlo, Consolas, monospace;
+  pointer-events: none;
+}
+@media (max-width: 700px) { #reelBar #rbVersion { display: none; } }
+
+/* Desktop: the same bottom bar as the phone; hidden while the controls are open. */
+body.panel-open #touchBar { display: none !important; }
+#touchBar button { cursor: pointer; }
+@media (hover: hover) { #touchBar button:hover { color: #ececec; } }
+
+/* Start screen (index.html): a white "open" circle on black, credit bar
+   below. The black is the circle's own giant shadow, so on hover the circle
+   turns clear and becomes a window onto the app already running behind. */
+#startScreen { display: none; }
+html.show-start #startScreen {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: transparent;
+  transition: opacity 0.5s ease;
+}
+html.start-leaving #startScreen { opacity: 0; pointer-events: none; }
+#startOpen {
+  width: clamp(140px, 26vmin, 260px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0;
+  background: #ececec;
+  color: #000;
+  box-shadow: 0 0 0 200vmax #000;
+  font: 500 clamp(18px, 3.2vmin, 30px) / 1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 0.35s ease, color 0.35s ease, transform 0.6s cubic-bezier(.2, .7, .2, 1);
+}
+#startOpen:hover, #startOpen:focus-visible {
+  background: transparent;
+  color: transparent; /* just the moving picture through the circle */
+  outline: none;
+  transform: scale(2); /* the window opens to twice the size */
+}
+#startOpen:focus-visible { box-shadow: inset 0 0 0 3px #ffe100, 0 0 0 200vmax #000; }
+@media (prefers-reduced-motion: reduce) { html.show-start #startScreen, #startOpen { transition: none; } }
+
+/* ===== Spot house style — leaning on pkwr.github.io/projects =====
+   IBM Plex Mono Italic in one weight (no bold anywhere), plain type over
+   the image with no boxes, yellow (#ffe100) as the one accent. Fonts are
+   self-hosted in vendor/fonts (SIL Open Font Licence, see OFL.txt). */
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: italic;
+  font-weight: 300;
+  font-display: swap;
+  src: url("vendor/fonts/ibm-plex-mono-latin-300-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("vendor/fonts/ibm-plex-mono-latin-400-italic.woff2") format("woff2");
+}
+:root {
+  --spot-font: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --spot-yellow: #ffe100;
+  --spot-ink: #111;
+  --spot-paper: #f4f2ee;
+}
+html { font-synthesis: none; }
+body, body *:not(svg):not(path) {
+  font-family: var(--spot-font) !important;
+  font-style: italic;
+}
+body h1, body h2, body h3, body b, body strong, body th, body dt { font-weight: 400 !important; }
+#controls { --cp-accent: var(--spot-yellow); }
+
+/* Bottom bars (app + showreel): solid yellow with ink type when they
+   appear — the yellow of the strip on pkwr.github.io/projects. */
+#touchBar, #reelBar {
+  background: var(--spot-yellow);
+  border-top: 0;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.22);
+}
+#touchBar button, #reelBar button {
+  color: var(--spot-ink);
+  text-shadow: none;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+}
+/* Rollover changes the icon, not the colour: it lifts slightly and its
+   line thickens (a stroke drawn over the icon's own shape). */
+#touchBar button svg, #reelBar button svg { transition: transform 180ms ease; }
+#touchBar button svg path, #reelBar button svg path {
+  stroke: currentColor;
+  stroke-width: 0;
+  stroke-linejoin: round;
+  transition: stroke-width 180ms ease;
+}
+#touchBar button:hover, #reelBar button:hover:not(:disabled),
+#touchBar button:active, #reelBar button:active { color: var(--spot-ink); background: none; }
+#touchBar button:hover svg, #reelBar button:hover:not(:disabled) svg,
+#touchBar button:focus-visible svg, #reelBar button:focus-visible svg { transform: translateY(-2px); }
+#touchBar button:hover svg path, #reelBar button:hover:not(:disabled) svg path,
+#touchBar button:focus-visible svg path, #reelBar button:focus-visible svg path { stroke-width: 30; }
+#touchBar button[aria-pressed="true"],
+#reelBar button[aria-pressed="true"] { color: var(--spot-ink); background: none; box-shadow: inset 0 2px 0 var(--spot-ink); }
+@media (prefers-reduced-motion: reduce) { #touchBar button svg, #reelBar button svg { transition: none; } }
+#touchBar button:focus-visible, #reelBar button:focus-visible { outline: 2px solid var(--spot-ink); outline-offset: -4px; }
+#reelBar button:disabled { opacity: 0.35; }
+#reelBar #rbVersion { color: rgba(17, 17, 17, 0.6); font-size: 11px !important; }
+
+/* Showreel caption: no box, like the captions on the projects site. */
+#reelCaption {
+  background: none;
+  padding: 0;
+  font-size: clamp(13px, 1vw, 20px) !important;
+  font-weight: 400 !important;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.8), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+#reelCaption b { font-weight: 400 !important; opacity: 0.55; }
+
+/* Start screen */
+#startOpen { font-weight: 400 !important; letter-spacing: 0; }
+#startOpen:focus-visible { box-shadow: inset 0 0 0 3px var(--spot-yellow), 0 0 0 200vmax #000; }
+
+/* Start screen: yellow side strip + About panel, after the drawer on
+   pkwr.github.io/projects (strip yellow while closed, white when open). */
+#startScreen, #appAbout { --strip-w: 44px; --panel-w: max(320px, calc(100vw / 3 - var(--strip-w))); }
+:is(#startScreen, #appAbout) .start-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  transform: translateX(var(--panel-w));
+  transition: transform 450ms cubic-bezier(.2, .7, .2, 1);
+}
+:is(#startScreen, #appAbout) .start-drawer.is-open { transform: translateX(0); }
+:is(#startScreen, #appAbout) .start-strip {
+  width: var(--strip-w);
+  flex-shrink: 0;
+  margin: 0;
+  padding: 22px 0;
+  border: 0;
+  background: var(--spot-yellow);
+  color: var(--spot-ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.22);
+  transition: background-color 500ms ease;
+}
+:is(#startScreen, #appAbout) .start-drawer.is-open .start-strip { background: #fff; }
+:is(#startScreen, #appAbout) .start-strip:focus-visible { outline: 2px solid var(--spot-ink); outline-offset: -4px; }
+:is(#startScreen, #appAbout) .strip-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 12px !important;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+:is(#startScreen, #appAbout) .strip-icon {
+  font-size: 22px !important;
+  line-height: 1;
+  font-style: normal !important;
+  transition: transform 300ms cubic-bezier(.2, .7, .2, 1);
+}
+:is(#startScreen, #appAbout) .start-drawer.is-open .strip-icon { transform: rotate(45deg); }
+@media (prefers-reduced-motion: no-preference) {
+  :is(#startScreen, #appAbout) .start-drawer:not(.is-open) .strip-icon { animation: spot-nudge 2.4s ease-in-out 1.2s 2; }
+}
+@keyframes spot-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-4px); } }
+:is(#startScreen, #appAbout) .start-panel {
+  width: var(--panel-w);
+  max-width: calc(100vw - var(--strip-w));
+  background: #fff;
+  color: var(--spot-ink);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+:is(#startScreen, #appAbout) .sa-content { padding: 28px 28px 8px; }
+:is(#startScreen, #appAbout) .sa-content h1 { margin: 0 0 8px; font-size: clamp(30px, 2.6vw, 42px) !important; line-height: 1; letter-spacing: -0.03em; font-weight: 300 !important; }
+:is(#startScreen, #appAbout) .sa-content .subtitle { margin: 0 0 26px; font-size: 13px !important; color: #6b6862; }
+:is(#startScreen, #appAbout) .sa-content section { margin: 0 0 24px; }
+:is(#startScreen, #appAbout) .sa-content h2 { margin: 0 0 10px; font-size: 11px !important; letter-spacing: .08em; text-transform: uppercase; color: #6b6862; }
+:is(#startScreen, #appAbout) .sa-content p { margin: 0 0 0.9em; font-size: 13px !important; line-height: 1.6; }
+:is(#startScreen, #appAbout) .sa-content p.note { font-size: 11px !important; color: #777; }
+:is(#startScreen, #appAbout) .sa-content ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--spot-ink); font-size: 12px !important; }
+:is(#startScreen, #appAbout) .sa-content li { padding: 8px 0; border-bottom: 1px solid #d9d5ce; }
+:is(#startScreen, #appAbout) .sa-content dl { margin: 0; display: grid; grid-template-columns: 7em 1fr; border-top: 1px solid var(--spot-ink); font-size: 12px !important; }
+:is(#startScreen, #appAbout) .sa-content dt, :is(#startScreen, #appAbout) .sa-content dd { margin: 0; padding: 8px 0; border-bottom: 1px solid #d9d5ce; }
+:is(#startScreen, #appAbout) .sa-content dt { font-size: 11px !important; text-transform: uppercase; letter-spacing: .06em; color: #6b6862; }
+:is(#startScreen, #appAbout) .sa-content a, :is(#startScreen, #appAbout) .sp-foot a { color: inherit; text-underline-offset: 3px; }
+:is(#startScreen, #appAbout) .sa-content a:hover, :is(#startScreen, #appAbout) .sa-content a:focus-visible,
+:is(#startScreen, #appAbout) .sp-foot a:hover, :is(#startScreen, #appAbout) .sp-foot a:focus-visible { background: var(--spot-yellow); outline: none; }
+:is(#startScreen, #appAbout) .sa-content a[target="_blank"]::after { content: " \2197"; }
+:is(#startScreen, #appAbout) .sp-foot { margin-top: auto; padding: 16px 28px 22px; display: flex; justify-content: space-between; gap: 12px; font-size: 12px !important; color: #6b6862; }
+@media (prefers-reduced-motion: reduce) { :is(#startScreen, #appAbout) .start-drawer, :is(#startScreen, #appAbout) .strip-icon { transition: none; } }
+
+/* Phone About panel: its own open circle, summary first, More to unfold. */
+#startScreen .sa-lead { display: flex; align-items: center; gap: 22px; margin: 4px 0 28px; }
+#startScreen .sa-open {
+  flex: none; width: 92px; height: 92px; border-radius: 50%; border: 0; padding: 0;
+  background: var(--spot-ink); color: #fff; font-size: 17px !important; cursor: pointer;
+  transition: transform 200ms ease, background-color 150ms ease, color 150ms ease;
+}
+#startScreen .sa-open:active { transform: scale(0.94); }
+#startScreen .sa-open:hover, #startScreen .sa-open:active, #startScreen .sa-open:focus-visible { background: var(--spot-yellow); color: var(--spot-ink); outline: none; }
+#startScreen .sa-open-end { display: block; margin: 8px 0 28px; }
+#startScreen .sa-more {
+  border: 0; background: none; padding: 0; color: var(--spot-ink); font-size: 13px !important;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+#startScreen .sa-lead, #startScreen .sa-open-end { display: none; }
+@media (max-width: 760px) {
+  #startScreen .sa-lead { display: flex; }
+  #startScreen .sa-open-end { display: block; }
+  #startScreen .sa-content.is-short .sa-lead ~ section,
+  #startScreen .sa-content.is-short .sa-open-end { display: none; }
+}
+
+/* Your images: drop a folder or images onto the picture */
+body.drop-on::after {
+  content: "Drop images or a folder — nothing is uploaded";
+  position: fixed;
+  inset: 12px;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--spot-yellow);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--spot-yellow);
+  font-size: 18px;
+  pointer-events: none;
+}
+
+
+/* About, reopened from the bottom bar inside the app: the start screen's
+   drawer, but tucked fully away (strip and all) until asked for. */
+#appAbout { position: fixed; inset: 0; z-index: 400; pointer-events: none; }
+#appAbout.is-on { pointer-events: auto; }
+#appAbout .start-drawer { transform: translateX(100%); }
+#appAbout .start-drawer.is-open { transform: translateX(0); }
+#appAbout .start-strip { box-shadow: none; }
+
+
+/* Info panel: a companion to Controls, in the same dark card style, beside
+   it on desktop and above the bottom sheet on phones. Opened from the (i)
+   in the Controls header (or D); hidden whenever Controls is closed. */
+#diagnostics {
+  top: 16px;
+  right: calc(16px + 380px + 12px);
+  bottom: auto;
+  left: auto;
+  width: 380px;
+  max-width: none;
+  padding: 16px 44px 14px 18px;
+  background: #121315;
+  color: #ececec;
+  border: 1px solid #2a2d31;
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  font-size: 12px !important;
+  line-height: 1.6;
+  z-index: 30;
+  overflow-wrap: anywhere;
+}
+/* Independent of Controls: with Controls shut it takes Controls' corner. */
+body:not(.panel-open) #diagnostics { right: 16px; }
+#diagnostics .k { color: #a3a3a3; opacity: 1; width: 64px; }
+#diagnostics .paused-line { color: var(--spot-yellow); font-weight: 400; }
+#diagnostics .warn-line { color: #ff7a6b; font-weight: 400; }
+#diagEffect.error { color: #ff7a6b; font-weight: 400; }
+#diagnostics .hint { color: #a3a3a3; opacity: 1; }
+#diagnostics .diag-close { top: 8px; right: 8px; background: transparent; color: #a3a3a3; }
+#diagnostics .diag-close:hover, #diagnostics .diag-close:focus-visible { background: rgba(255, 255, 255, 0.06); outline: none; }
+/* Not enough room beside Controls: sit it at the top-left instead. */
+@media (max-width: 760px) {
+  #diagnostics { right: auto; left: 16px; width: min(330px, calc(100vw - 32px)); }
+}
+/* Phones / narrow: the Controls bottom sheet — Info sits just above it. */
+@media (pointer: coarse), (max-width: 900px) {
+  #diagnostics {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: calc(min(64vh, 600px) + 10px);
+    max-height: calc(36vh - 30px);
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+}
+@media (pointer: coarse) { #diagnostics .hint { display: none; } }
+
+/* ===== Bottom bars as a quiet pill — after the speed bar on the live
+   pieces at pkwr.co (e.g. /schwalbe/live): small, bottom centre, dark
+   translucent, light italic type, fades when idle. Replaces the full-width
+   yellow bar. ===== */
+#touchBar, #reelBar {
+  left: 50%;
+  right: auto;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  transition: opacity 0.3s;
+}
+#touchBar button, #reelBar button {
+  flex: none;
+  min-height: 0;
+  padding: 6px 10px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 13px !important;
+  font-weight: 300 !important;
+  line-height: 1;
+  white-space: nowrap;
+}
+#touchBar button svg, #reelBar button svg { width: 16px; height: 16px; }
+#touchBar button:hover, #reelBar button:hover:not(:disabled),
+#touchBar button:active, #reelBar button:active { color: var(--spot-yellow); background: none; }
+#touchBar button:hover svg path, #reelBar button:hover:not(:disabled) svg path,
+#touchBar button:focus-visible svg path, #reelBar button:focus-visible svg path { stroke-width: 0; }
+#touchBar button:hover svg, #reelBar button:hover:not(:disabled) svg,
+#touchBar button:focus-visible svg, #reelBar button:focus-visible svg { transform: none; }
+#touchBar button[aria-pressed="true"],
+#reelBar button[aria-pressed="true"] { color: var(--spot-yellow); box-shadow: none; }
+#touchBar button:focus-visible, #reelBar button:focus-visible { outline: 1px solid var(--spot-yellow); outline-offset: -2px; }
+#reelBar #rbVersion { position: static; color: rgba(255, 255, 255, 0.5); font-size: 11px !important; padding: 0 10px 0 6px; white-space: nowrap; }
+body.reel-bar-on #reelCaption { bottom: calc(clamp(16px, 2.6vh, 40px) + 48px); }
+/* Phones: smaller type; icons only on the narrowest screens (labels kept
+   for screen readers). */
+@media (max-width: 480px) {
+  #touchBar, #reelBar { padding: 3px 6px; gap: 0; }
+  #touchBar button, #reelBar button { padding: 9px 8px; gap: 5px; font-size: 11px !important; }
+}
+@media (max-width: 360px) {
+  #touchBar button span, #reelBar button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #touchBar button svg, #reelBar button svg { width: 20px; height: 20px; }
+}
+
+/* Info panel: draggable on desktop (position remembered in this browser). */
+@media (pointer: fine) and (min-width: 901px) {
+  #diagnostics { pointer-events: auto; cursor: grab; user-select: none; touch-action: none; }
+  #diagnostics.dragging { cursor: grabbing; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6); }
+}
+#diagnostics.placed { right: auto !important; bottom: auto !important; }
+@media (pointer: coarse), (max-width: 900px) {
+  body:not(.panel-open) #diagnostics { bottom: calc(64px + env(safe-area-inset-bottom)); max-height: 50vh; }
+}
+
+/* Phones / narrow windows: no Info panel — the line under "Controls"
+   already shows the current effect, palette and hold. */
+@media (pointer: coarse), (max-width: 900px) {
+  #controls #cpInfoHead { display: none; }
+  #diagnostics { display: none !important; }
+}
+
+/* Info panel rows: label column + value column, so wrapped values stay
+   lined up under their value instead of running back under the label. */
+#diagnostics > div:not(.paused-line):not(.warn-line):not(.hint) {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+}
+#diagnostics > div > .k { width: auto; }
+#diagnostics .paused-line, #diagnostics .warn-line, #diagnostics .hint { padding-left: 78px; max-width: none; }
+#diagnostics .hint { margin-top: 8px; }
+
+/* Version number, small, bottom left of the start screen (links to the changelog). */
+#startScreen .start-version {
+  position: fixed; left: 16px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 3;
+  font-size: 11px !important; color: rgba(255, 255, 255, 0.55); text-decoration: none;
+}
+#startScreen .start-version:hover, #startScreen .start-version:focus-visible { color: var(--spot-yellow); outline: none; }
+
+/* Loose colour picker (e.g. Background colour): a bordered swatch, so black still shows on the dark panel. */
+#controls .cp-colour-swatch { display: block; width: 44px; height: 24px; cursor: pointer; border: 1px solid var(--cp-line-strong); border-radius: 12px; overflow: hidden; }
+#controls .cp-colour-swatch input[type="color"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+#controls .cp-colour-swatch input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+#controls .cp-colour-swatch input[type="color"]::-webkit-color-swatch { border: 0; }
+#controls .cp-colour-swatch input[type="color"]::-moz-color-swatch { border: 0; }
+
+#controls input.cp-text { display: block; width: 100%; margin: 4px 0 8px; padding: 9px 12px; font: inherit; color: var(--cp-text); background: var(--cp-sunk); border: 1px solid var(--cp-line-strong); border-radius: 10px; }
+#controls input.cp-text:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 1px; }
+
+
+/* --- pad: one square, two drags (Roam travel & spin) --------------- */
+#controls .cp-pad {
+  position: relative;
+  height: 132px;
+  margin: 4px 0 8px;
+  border: 1px solid var(--cp-line-strong);
+  border-radius: 10px;
+  background: var(--cp-sunk);
+  touch-action: none;
+  cursor: crosshair;
+  --px: 0%;
+  --py: 50%;
+}
+#controls .cp-pad::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed var(--cp-line-strong); }
+#controls .cp-pad:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
+#controls .cp-pad-dot {
+  position: absolute;
+  left: var(--px);
+  top: var(--py);
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: var(--cp-accent);
+  box-shadow: 0 0 0 4px rgba(255, 225, 0, 0.18);
+  pointer-events: none;
+}
+#controls .cp-pad-tag { position: absolute; font-size: 11px; color: var(--cp-muted); pointer-events: none; }
+#controls .cp-pad-r { right: 8px; bottom: 6px; }
+#controls .cp-pad-t { left: 8px; top: 6px; }
+#controls .cp-pad-b { left: 8px; bottom: 6px; }
+#controls .cp-pad-input { display: none; }
+
+/* --- twin: two independent handles on one track (Roam travel & spin) -- */
+#controls .cp-twin { position: relative; height: 32px; }
+#controls .cp-twin::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #33363b 0 49.6%, var(--cp-line-strong) 49.6% 50.4%, #33363b 50.4%);
+}
+#controls .cp-twin input[type="range"] { position: absolute; inset: 0; pointer-events: none; }
+#controls .cp-twin input[type="range"]::-webkit-slider-runnable-track { background: transparent; }
+#controls .cp-twin input[type="range"]::-moz-range-track { background: transparent; }
+#controls .cp-twin input[type="range"]::-webkit-slider-thumb { pointer-events: auto; cursor: grab; }
+#controls .cp-twin input[type="range"]::-moz-range-thumb { pointer-events: auto; cursor: grab; }
+#controls .cp-twin input[type="range"]:nth-of-type(2)::-webkit-slider-thumb { background: var(--cp-accent); }
+#controls .cp-twin input[type="range"]:nth-of-type(2)::-moz-range-thumb { background: var(--cp-accent); }
+#controls .cp-twin-key { margin: 0 0 8px; font-size: 11px; color: var(--cp-muted); }
+#controls .cp-twin-key i { display: inline-block; width: 9px; height: 9px; margin: 0 4px 0 0; border-radius: 50%; background: #f4f4f4; }
+#controls .cp-twin-key i.k2 { margin-left: 10px; background: var(--cp-accent); }
+
+/* --- phone remote QR (Show tab) ------------------------------------ */
+#controls .cp-qr { width: 168px; margin: 4px 0 6px; background: #fff; border-radius: 8px; }
+#controls .cp-qr:empty { display: none; }
+#controls .cp-qr svg { display: block; width: 100%; height: auto; }
+
+/* --- phone remote QR: bottom left of the screen, fades when the mouse is still --- */
+#remoteQrOverlay {
+  position: fixed; left: 16px; bottom: 16px; z-index: 25;
+  padding: 6px; border-radius: 10px; text-align: center;
+  background: rgba(0, 0, 0, 0.72); color: #fff;
+  font: 600 11px system-ui, -apple-system, "Segoe UI", sans-serif;
+  opacity: 0; pointer-events: none; transition: opacity 0.6s ease;
+}
+#remoteQrOverlay.shown.active { opacity: 1; }
+#remoteQrOverlay .q { width: 100px; background: #fff; border-radius: 4px; }
+#remoteQrOverlay .q:empty { display: none; }
+#remoteQrOverlay .q svg { display: block; width: 100%; height: auto; }
+#remoteQrOverlay p { margin: 5px 0 0; }
+/* Igloo: same height as the credit panel (150 px), so the two sit level. */
+#remoteQrOverlay.big { box-sizing: border-box; height: 150px; padding: 10px; border-radius: 14px; font-size: 12px; background: #fff; color: #000; }
+#remoteQrOverlay.big .q { width: 110px; border-radius: 6px; margin: 0 auto; }
+
+/* Background colour picker: outlined like the Duotone palette chips (a bordered card with the colour inside). */
+#controls .cp-colour-swatch {
+  width: 58px; height: 40px; padding: 8px; box-sizing: border-box;
+  border: 1px solid #33363b; border-radius: 10px; background: var(--cp-sunk); overflow: hidden;
+}
+#controls .cp-colour-swatch input[type="color"] { border-radius: 11px; }
+#controls .cp-colour-swatch input[type="color"]::-webkit-color-swatch { border-radius: inherit; }
+#controls .cp-colour-swatch input[type="color"]::-moz-color-swatch { border-radius: inherit; }
+
+/* ===== Felt =====
+   Spot's house style and panel, unchanged above. Felt adds its stage
+   (two canvases: the piece, and the skeleton overlay) and the drop note. */
+#stage { background: #14120f; transition: background-color 0.3s ease; }
+#stage canvas { object-fit: contain; }
+body.drop-on::after { content: "Drop a BVH motion file — nothing is uploaded"; }

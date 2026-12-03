@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>About & credits — Felt</title>
+<style>
+  @font-face { font-family: "IBM Plex Mono"; font-style: italic; font-weight: 300; font-display: swap; src: url("vendor/fonts/ibm-plex-mono-latin-300-italic.woff2") format("woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-style: italic; font-weight: 400; font-display: swap; src: url("vendor/fonts/ibm-plex-mono-latin-400-italic.woff2") format("woff2"); }
+  :root { --ink: #111; --paper: #f4f2ee; --muted: #6b6862; --rule: #d9d5ce; --yellow: #ffe100; --font: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  html { font-synthesis: none; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); font-style: italic; -webkit-font-smoothing: antialiased; }
+  h1, h2, strong, b { font-weight: 400; }
+  main { max-width: 620px; margin: 0 auto; padding: 56px 24px 72px; }
+  .eyebrow, h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+  h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1; letter-spacing: -0.03em; font-weight: 300; margin: 0 0 12px; }
+  .subtitle { margin: 0 0 40px; color: var(--muted); font-size: 14px; }
+  section { margin: 0 0 32px; }
+  p { margin: 0 0 1em; font-size: 14px; line-height: 1.6; }
+  p.note { font-size: 12px; color: var(--muted); }
+  ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); font-size: 13px; }
+  li { padding: 9px 0; border-bottom: 1px solid var(--rule); line-height: 1.5; }
+  a { color: inherit; text-underline-offset: 3px; }
+  a:hover, a:focus-visible { background: var(--yellow); outline: none; }
+  a[target="_blank"]::after { content: " \2197"; }
+  dl { margin: 0; display: grid; grid-template-columns: 7em 1fr; border-top: 1px solid var(--ink); font-size: 13px; }
+  dt, dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--rule); line-height: 1.45; }
+  dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding-top: 11px; }
+  footer { margin-top: 48px; display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
+</style>
+<!-- Visit counts: GoatCounter (no cookies, no personal data). Scene
+     settings are left out of the counted address; only which kind of
+     link it was (?reel, ?scene, ?stage, ?bar). -->
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var tags = ["reel", "scene", "stage", "bar"].filter(function (k) { return q.has(k); });
+    var path = location.host + location.pathname + (tags.length ? "?" + tags.join("&") : "");
+    window.goatcounter = { path: function () { return path; } };
+  })();
+</script>
+<script data-goatcounter="https://pkwr.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</head>
+<body>
+<main>
+  <p class="eyebrow">About &amp; credits</p>
+  <h1>Felt</h1>
+  <p class="subtitle">Motion laid down as fibre: a research tool by Patrick Walker and Agnete Samdahl</p>
+  <section>
+    <h2>Summary</h2>
+    <p>Felt runs sheep to sheep. Wool is hand-felted by traditional methods into a robe. The robe hinders and shapes the wearer&rsquo;s movement in motion capture, and that data is processed live on the 360&deg; screens of an Igloo immersive room, where it is read as new narratives. The people inside are clothed in wool, as sheep.</p>
+    <p>This app is the first of the tools that process and shape that narrative. It reads a moving body through the stages of wet felting.</p>
+  </section>
+  <section>
+    <h2>The stages</h2>
+    <dl>
+      <dt>1 Card</dt><dd>Movement combs the fleece: fibres line up along the direction of travel.</dd>
+      <dt>2 Lay out</dt><dd>Fibres are laid in thin batts, each layer crossing the last.</dd>
+      <dt>3 Wet</dt><dd>Warm soapy water: fibres soften, spread and darken.</dd>
+      <dt>4 Rub</dt><dd>Agitation: fibres migrate, curl and begin to tangle.</dd>
+      <dt>5 Full</dt><dd>Rolling and throwing: the piece shrinks and compacts around the body.</dd>
+    </dl>
+    <p class="note">Fibres, Felt and Field are free modes outside the process. How each stage maps to movement is a first guess, to be tested against the making.</p>
+  </section>
+  <section>
+    <h2>The body</h2>
+    <p>The robe limits travel, so arms, torso and steps in place are the main sources of data. Robe drag holds back hands, feet and a hanging hem; gesture spread enlarges small movements; room drift turns the piece slowly around the room.</p>
+    <p>Until the motion capture is connected, the body is synthetic: a scripted performer, not real capture. Any BVH file can be loaded or dropped onto the picture. A live feed can call <code>felt.push(points)</code> each frame with joints as [x, y, z] in metres, y up, viewer at the centre.</p>
+  </section>
+  <section>
+    <h2>Details</h2>
+    <dl>
+      <dt>Type</dt><dd>Collaborative research project</dd>
+      <dt>Question</dt><dd>The discourse between traditional felt-making and contemporary technology</dd>
+      <dt>Team</dt><dd>Patrick Walker, Agnete Samdahl (<a href="https://unspunart.com" target="_blank" rel="noopener">unspunart.com</a>)</dd>
+      <dt>Year</dt><dd>2026</dd>
+    </dl>
+  </section>
+  <section>
+    <h2>Privacy</h2>
+    <p>Felt has no accounts, no sign-in, no cookies and no ads. It runs in your web browser. Motion files you load stay on your device: they are read in the browser and nothing is uploaded. The site is served by GitHub Pages, and visits are counted with <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a> as daily totals, with no personal data.</p>
+  </section>
+  <section>
+    <h2>Rights</h2>
+    <p>&copy; 2026 Patrick Walker &mdash; all rights reserved. The code is published so the app can run in a browser; that is not permission to copy or reuse it. Please ask first.</p>
+  </section>
+  <section>
+    <h2>Links</h2>
+    <ul>
+      <li><a href="https://spot.pkwr.co" target="_blank" rel="noopener">Spot &mdash; the sibling tool for images</a></li>
+      <li><a href="https://pkwr.github.io/projects/" target="_blank" rel="noopener">Patrick Walker &middot; Projects</a></li>
+    </ul>
+  </section>
+
+  <footer><span>&copy; 2026 pkwr</span><a href="index.html">Back to Felt</a></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,392 @@
+/*
+ * Felt — app.js: reads a moving body (synthetic, BVH file or live feed) as wool,
+ * through the stages of wet felting, on a desktop, a phone or the Igloo walls.
+ * Controls come from settings.js (same panel as Spot).
+ */
+{
+
+const $=s=>document.querySelector(s);
+const art=$('#art'),ov=$('#ov'),stage=$('#stage');
+const ax=art.getContext('2d'),ox=ov.getContext('2d');
+const PAL={undyed:{bg:'#14120f',c:['#f1ebdd','#cbbfa9','#9a8a74','#6d5f50']},indigo:{bg:'#0a0f1f',c:['#e4e9f6','#7d93d4','#3b5bb0','#b9c6e6']},madder:{bg:'#190d0b',c:['#f5e6da','#d2513f','#9a2f25','#e7ab92']},weld:{bg:'#12110a',c:['#f4ecc8','#d9b437','#8f7a1e','#e8d58a']},fleece:{bg:'#ebe5d7',c:['#26211b','#5a4d40','#8b7a65','#3b3a55']}};
+const S={mode:'card',paused:false};
+let W=1,H=1,dpr=1,T=0;
+const TAU=Math.PI*2;
+let dyeK=null;const DYES=['undyed','madder','weld','indigo'],dye=()=>PAL[dyeK||S.pal].c;
+const msg=t=>{const el=$('#cpBvhStatus');if(el)el.textContent=t;const w=$('#diagWarning');if(w){w.textContent=t;w.classList.toggle('hidden',!/Could not/.test(t))}};
+
+function clearArt(){ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);parts=[];}
+/* ---------- stage profiles (as Spot): desktop fits the window; phone and igloo are fixed sizes ---------- */
+const Q=new URLSearchParams(location.search);
+const TOUCH=matchMedia('(pointer: coarse)').matches;
+const PROFILES={phone:{w:1080,h:1920,label:'Phone 1080 × 1920'},igloo:{w:11520,h:1038,walls:6,label:'Igloo walls 11520 × 1038'},desktop:{label:'Desktop, fits the window'}};
+const PROFILE_KEY=PROFILES[Q.get('stage')]?Q.get('stage'):(TOUCH&&Math.min(innerWidth,innerHeight)<600?'phone':'desktop');
+const PROFILE=PROFILES[PROFILE_KEY],PREVIEW=PROFILE_KEY==='igloo'&&Q.has('preview');
+function resize(){
+ let w,h;
+ if(PROFILE.w){w=PROFILE.w;h=PROFILE.h}else{const r=Math.min(2,devicePixelRatio||1);w=Math.max(2,Math.round(stage.clientWidth*r));h=Math.max(2,Math.round(stage.clientHeight*r))}
+ dpr=Math.max(1,Math.min(3,Math.min(w,h)/700));
+ if(w===W&&h===H)return;
+ const old=document.createElement('canvas');old.width=W;old.height=H;old.getContext('2d').drawImage(art,0,0);
+ art.width=ov.width=W=w;art.height=ov.height=H=h;
+ document.body.style.setProperty('--stage-aspect',W/H);
+ clearArt();ax.drawImage(old,0,0,W,H);initField();prevS=null;
+}
+
+/* ---------- vectors ---------- */
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return mul(a,1/l)};
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+
+/* ---------- synthetic walker (guess at plausible movement, not capture) ---------- */
+const SYN={parent:[-1,0,1,2,2,4,5,2,7,8,0,10,11,0,13,14],group:[0,0,0,0,1,1,1,1,1,1,2,2,2,2,2,2],weight:[.1,.2,.3,.4,.3,.6,1,.3,.6,1,.2,.5,.9,.2,.5,.9],names:['hips','spine','neck','head','l shoulder','l elbow','l hand','r shoulder','r elbow','r hand','l hip','l knee','l foot','r hip','r knee','r foot']};
+let syn={t:0,psi:0,ph:0};
+function synth(dt){
+ const t=(syn.t+=dt);
+ const w=Math.max(0,Math.min(1,.6+.8*Math.sin(t*.23)));
+ const R=S.dist*(1+.15*Math.sin(t*.11));
+ syn.psi+=w*1.1*dt/R;syn.ph+=dt*5.6*(.35+.65*w);
+ const p=syn.ph,amp=.15+.85*w,hy=.95+.03*Math.cos(2*p)*amp;
+ const lift=[Math.max(0,Math.sin(t*.37))**3,Math.max(0,Math.sin(t*.29+2))**3];
+ const L=[[0,hy,0],[0,hy+.3,.02],[0,hy+.55,.03],[0,hy+.75,.05]];
+ const arm=(sx,ph,lf)=>{const sh=[sx*.19,hy+.5,.02],sw=-.4*amp*Math.sin(ph);
+  const d1=norm(mix([0,-Math.cos(sw),Math.sin(sw)],[sx*.8,.55,.25],lf)),el=add(sh,mul(d1,.3));
+  const e=sw+.35+.25*amp,d2=norm(mix([0,-Math.cos(e),Math.sin(e)],[sx*.5,.85,.2],lf));return[sh,el,add(el,mul(d2,.28))]};
+ const leg=(sx,ph)=>{const a=.45*amp*Math.sin(ph),b=(.2+.7*Math.max(0,Math.sin(ph+1.2)))*amp+.05,hip=[sx*.1,hy-.05,0];
+  const kn=[hip[0],hip[1]-.45*Math.cos(a),hip[2]+.45*Math.sin(a)];return[hip,kn,[kn[0],kn[1]-.45*Math.cos(a-b),kn[2]+.45*Math.sin(a-b)]]};
+ L.push(...arm(1,p+Math.PI,lift[0]),...arm(-1,p,lift[1]),...leg(1,p),...leg(-1,p+Math.PI));
+ const h=-syn.psi+.9*Math.sin(t*.17)*(1-w),c=Math.cos(h),s=Math.sin(h),pos=[R*Math.cos(syn.psi),0,R*Math.sin(syn.psi)];
+ const pts=L.map(q=>[pos[0]+q[0]*c+q[2]*s,q[1],pos[2]-q[0]*s+q[2]*c]);
+ return{pts,parent:SYN.parent,group:SYN.group,weight:SYN.weight,heading:h,root:0,info:'Synthetic walker · 16 joints + 8 hem points'};
+}
+
+/* ---------- performer in place: steps, sway, arm gestures (scripted guess, not capture) ---------- */
+function perform(dt){
+ const t=(syn.t+=dt),st=.5+.5*Math.sin(t*.19),ph=t*2.4,crouch=Math.max(0,Math.sin(t*.13))**4;
+ const sway=.08*Math.sin(ph/2)*st+.05*Math.sin(t*.4);
+ const hy=.95-.04*st+.02*Math.sin(t*.9)-.15*crouch;
+ const bx=.12*Math.sin(t*.5),bz=.1*Math.sin(t*.37)+.12*crouch,tw=.45*Math.sin(t*.31);
+ const L=[[sway,hy,0],[sway+bx*.4,hy+.3,bz*.4],[sway+bx,hy+.55,bz],[sway+bx*1.3,hy+.75,bz*1.3+.03]];
+ const arm=(sx,o)=>{const nk=L[2],sh=[nk[0]+sx*.19*Math.cos(tw),nk[1]-.05,nk[2]-sx*.19*Math.sin(tw)];
+  const w1=.5+.5*Math.sin(t*.43+o),w2=.5+.5*Math.sin(t*.29+o*2),w3=.5+.5*Math.sin(t*.53+o*.5),wc=.5+.5*Math.sin(t*.21+o);
+  let d1=[0,0,0];[[[sx*.2,1,0],w1*w1],[[0,.1,1],w2*w2],[[sx,.1,0],w3*w3],[[sx*.1,-1,.1],1.3*(1-w1)],[[sx*.6*Math.cos(t*1.3+o),.6*Math.sin(t*1.3+o),.3],wc*wc]].forEach(([d,w])=>{d1=add(d1,mul(d,w))});
+  d1=norm(d1);const el=add(sh,mul(d1,.3)),bend=.3*(.5+.5*Math.sin(t*.7+o));
+  return[sh,el,add(el,mul(norm(mix(d1,[0,.6,1],bend)),.28))]};
+ const leg=(sx,k)=>{const a=k*1.1,b=k*2,hip=[L[0][0]+sx*.1,hy-.05,0];
+  const kn=[hip[0],hip[1]-.45*Math.cos(a),hip[2]+.45*Math.sin(a)];return[hip,kn,[kn[0],kn[1]-.45*Math.cos(a-b),kn[2]+.45*Math.sin(a-b)]]};
+ L.push(...arm(1,0),...arm(-1,1.7),...leg(1,Math.max(0,Math.sin(ph))*st*.6),...leg(-1,Math.max(0,-Math.sin(ph))*st*.6));
+ const h=1.2*Math.sin(t*.05)+.3*tw,c=Math.cos(h),s=Math.sin(h),pos=[0,0,-S.dist];
+ const pts=L.map(q=>[pos[0]+q[0]*c+q[2]*s,q[1],pos[2]-q[0]*s+q[2]*c]);
+ return{pts,parent:SYN.parent,group:SYN.group,weight:SYN.weight,heading:h,root:0,info:'Performer in place · 16 joints + 8 hem points'};
+}
+
+/* ---------- BVH ---------- */
+let B=null,bt=0;
+function parseBVH(txt){
+ const tk=txt.split(/\s+/).filter(Boolean);let i=0;const J=[];
+ function node(name,parent,end){
+  const j={name,parent,off:[0,0,0],ch:[],end},id=J.push(j)-1;
+  if(tk[i++]!=='{')throw Error('hierarchy is malformed');
+  while(i<tk.length&&tk[i]!=='}'){const w=tk[i++];
+   if(w==='OFFSET'){j.off=[+tk[i],+tk[i+1],+tk[i+2]];i+=3}
+   else if(w==='CHANNELS'){const n=+tk[i++];j.ch=tk.slice(i,i+n);i+=n}
+   else if(w==='JOINT')node(tk[i++],id,false);
+   else if(w==='End'){i++;node(name+'_end',id,true)}}
+  i++;
+ }
+ while(i<tk.length&&tk[i]!=='ROOT')i++;
+ if(i>=tk.length)throw Error('no ROOT joint found');
+ i++;node(tk[i++],-1,false);
+ while(i<tk.length&&tk[i]!=='MOTION')i++;
+ if(i>=tk.length)throw Error('no MOTION section');
+ i+=3;const ft=+tk[i+2];i+=3;
+ const nc=J.reduce((a,j)=>a+j.ch.length,0),nF=Math.floor((tk.length-i)/nc);
+ if(!nF)throw Error('no frames');
+ const data=new Float32Array(nF*nc);for(let k=0;k<data.length;k++)data[k]=+tk[i++];
+ return{J,nF,ft:ft>0?ft:1/30,nc,data};
+}
+const rotM=(a,deg)=>{const r=deg*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return a==='X'?[1,0,0,0,c,-s,0,s,c]:a==='Y'?[c,0,s,0,1,0,-s,0,c]:[c,-s,0,s,c,0,0,0,1]};
+function mm(a,b){const r=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)r.push(a[i*3]*b[j]+a[i*3+1]*b[3+j]+a[i*3+2]*b[6+j]);return r}
+const mv=(m,v)=>[m[0]*v[0]+m[1]*v[1]+m[2]*v[2],m[3]*v[0]+m[4]*v[1]+m[5]*v[2],m[6]*v[0]+m[7]*v[1]+m[8]*v[2]];
+function fk(f){
+ const P=[],R=[];let c=f*B.nc;
+ B.J.forEach((j,k)=>{let p=j.off.slice(),m=[1,0,0,0,1,0,0,0,1];
+  for(const ch of j.ch){const v=B.data[c++];if(/position/i.test(ch))p['XYZ'.indexOf(ch[0].toUpperCase())]+=v;else m=mm(m,rotM(ch[0].toUpperCase(),v))}
+  if(j.parent<0){P[k]=p;R[k]=m}else{P[k]=add(P[j.parent],mv(R[j.parent],p));R[k]=mm(R[j.parent],m)}});
+ return P;
+}
+function loadBVH(txt,name){
+ const nb=parseBVH(txt),prev=B;B=nb;
+ try{const P0=fk(0);let lo=1e9,hi=-1e9;P0.forEach(p=>{lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1])});
+  B.s=1.7/((hi-lo)||1);B.c=[P0[0][0],lo,P0[0][2]];}catch(e){B=prev;throw e}
+ B.name=name||'BVH';
+ B.parent=B.J.map(j=>j.parent);
+ B.group=B.J.map((j,k)=>k===0?0:/hand|arm|shoulder|elbow|wrist|finger|thumb|clav|collar/i.test(j.name)?1:/leg|thigh|knee|foot|toe|ankle|hip/i.test(j.name)?2:0);
+ B.weight=B.J.map(j=>/hand|wrist|finger|thumb|foot|toe|ankle|_end/i.test(j.name)?.9:/fore|elbow|knee|leg|arm/i.test(j.name)?.6:.2);
+ bt=0;
+ setSrc('bvh');msg(`Loaded ${B.name}: ${B.J.length} joints, ${B.nF} frames at ${Math.round(1/B.ft)} fps.`);
+}
+function bvh(dt){
+ bt+=dt;const f=Math.floor(bt/B.ft)%B.nF,P=fk(f);
+ return{pts:P.map(p=>[(p[0]-B.c[0])*B.s,(p[1]-B.c[1])*B.s,(p[2]-B.c[2])*B.s-S.dist]),parent:B.parent,group:B.group,weight:B.weight,heading:0,root:0,info:`${B.name} · frame ${f+1}/${B.nF} · ${B.J.length} joints`};
+}
+
+/* ---------- live hook ---------- */
+let live=null;
+window.felt={
+ push(points,parent){if(!Array.isArray(points)||!points.length)return;const n=points.length;
+  live={pts:points.map(p=>[+p[0]||0,+p[1]||0,+p[2]||0]),parent:parent||new Array(n).fill(-1),group:points.map((_,i)=>i%3),weight:new Array(n).fill(.6),heading:0,root:0,info:`Live feed · ${n} points`};
+  if(S.src!=='live')setSrc('live')},
+ loadBVH
+};
+function getFrame(dt){const F=S.src==='bvh'&&B?bvh(dt):S.src==='live'&&live?live:S.src==='synth'?synth(dt):perform(dt);
+ if(S.spread!==1){const r=F.pts[F.root];F.pts=F.pts.map(p=>[r[0]+(p[0]-r[0])*S.spread,r[1]+(p[1]-r[1])*S.spread,r[2]+(p[2]-r[2])*S.spread])}
+ return F}
+
+/* ---------- robe hem: lagging ring hung from the hips ---------- */
+const HEM=8;let hem=null;
+function updHem(root,heading){
+ const k=.09*(1-S.drag*.85),A=[];
+ for(let i=0;i<HEM;i++){const a=i/HEM*TAU+heading;A.push([root[0]+Math.cos(a)*.3,root[1]-.55,root[2]+Math.sin(a)*.3])}
+ if(!hem)hem=A.map(a=>({p:a.slice(),v:[0,0,0]}));
+ hem.forEach((h,i)=>{for(let d=0;d<3;d++){h.v[d]=h.v[d]*.88+(A[i][d]-h.p[d])*k;h.p[d]+=h.v[d]}});
+}
+
+/* ---------- projection ---------- */
+function proj(p){
+ if(S.proj==='wrap'){const th=(Math.atan2(p[0],-p[2])+T*S.drift*Math.PI/180+Math.PI)%TAU-Math.PI,el=Math.atan2(p[1]-1.2,Math.hypot(p[0],p[2]));return[(th/TAU+.5)*W,H/2-el/(S.vfov*Math.PI/180)*H]}
+ const s=Math.min(H/(2.4*S.spread),W/2/(S.dist*1.3+.6));return[W/2+p[0]*s,H*.46-(p[1]-.95)*s];
+}
+const ok=(a,b)=>Math.abs(a[0]-b[0])<W*.4&&Math.abs(a[1]-b[1])<H*.4;
+
+/* ---------- interpretations ---------- */
+let parts=[];
+function feltMode(sp,pp,grp,sc=1){
+ if(pp)for(let i=0;i<sp.length;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;
+  const vx=b[0]-a[0],vy=b[1]-a[1];let n=Math.min(8,Math.hypot(vx,vy)/dpr*S.dens*.5+.04);
+  while(n>0){if(n<1&&Math.random()>n)break;n--;parts.push({x:b[0],y:b[1],a:Math.atan2(vy,vx)+(Math.random()-.5)*2,l:40+Math.random()*90,g:grp[i]})}}
+ if(parts.length>7000)parts.splice(0,parts.length-7000);
+ const P=dye(),paths=[0,1,2,3].map(()=>new Path2D()),st=1.6*dpr*sc;
+ for(const p of parts){const x0=p.x,y0=p.y;p.a+=(Math.random()-.5)*.9;p.x+=Math.cos(p.a)*st;p.y+=Math.sin(p.a)*st;p.l--;
+  if(p.x<0||p.x>=W){if(S.proj==='wrap'){p.x=(p.x+W)%W}else p.l=0;continue}
+  paths[p.g].moveTo(x0,y0);paths[p.g].lineTo(p.x,p.y)}
+ parts=parts.filter(p=>p.l>0);
+ ax.lineWidth=.6*dpr;ax.globalAlpha=.2;paths.forEach((pa,g)=>{ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1;
+}
+let FX,FY,cols,rows,cell,fp=[];
+function initField(){cell=22*dpr;cols=Math.ceil(W/cell)+1;rows=Math.ceil(H/cell)+1;FX=new Float32Array(cols*rows);FY=new Float32Array(cols*rows);fp=[]}
+function field(sp,pp){
+ const N=1200+Math.round(S.dens*4800);
+ while(fp.length<N)fp.push({x:Math.random()*W,y:Math.random()*H,l:Math.random()*200});
+ if(fp.length>N)fp.length=N;
+ for(let i=0;i<FX.length;i++){FX[i]*=.96;FY[i]*=.96}
+ if(pp)for(let i=0;i<sp.length;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;
+  const vx=(b[0]-a[0])/dpr,vy=(b[1]-a[1])/dpr,cx=Math.floor(b[0]/cell),cy=Math.floor(b[1]/cell);
+  for(let dy=-4;dy<=4;dy++){const y=cy+dy;if(y<0||y>=rows)continue;
+   for(let dx=-4;dx<=4;dx++){const x=((cx+dx)%cols+cols)%cols,f=Math.exp(-(dx*dx+dy*dy)/6)*.18;FX[y*cols+x]+=vx*f;FY[y*cols+x]+=vy*f}}}
+ const P=dye(),paths=[0,1,2,3].map(()=>new Path2D());
+ for(const p of fp){
+  const c=Math.min(rows-1,Math.max(0,p.y/cell|0))*cols+Math.min(cols-1,Math.max(0,p.x/cell|0));
+  const n=Math.sin(p.x/dpr*.004+T*.15)+Math.cos(p.y/dpr*.006-T*.2);
+  let vx=FX[c]+Math.cos(n*2)*.35,vy=FY[c]+Math.sin(n*2)*.35;const m=Math.hypot(vx,vy);if(m>8){vx*=8/m;vy*=8/m}
+  const x0=p.x,y0=p.y;p.x+=vx*dpr;p.y+=vy*dpr;p.l--;
+  if(p.l<0||p.y<0||p.y>H||(S.proj!=='wrap'&&(p.x<0||p.x>W))){p.x=Math.random()*W;p.y=Math.random()*H;p.l=100+Math.random()*200;continue}
+  if(p.x<0||p.x>=W){p.x=(p.x+W)%W;continue}
+  const g=m<.6?3:m<1.5?2:m<3?1:0;paths[g].moveTo(x0,y0);paths[g].lineTo(p.x,p.y)}
+ ax.lineWidth=.8*dpr;paths.forEach((pa,g)=>{ax.globalAlpha=g===3?.05:.25;ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1;
+}
+/* ---------- felting stages ---------- */
+const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.']};
+const PROC=['card','lay','wet','rub','full'];
+const hexA=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
+function card(sp,pp,grp){
+ if(!pp)return;const P=dye(),K=4+Math.round(S.dens*10);
+ ax.lineWidth=.7*dpr;ax.globalAlpha=.28;
+ for(let g=0;g<4;g++){ax.strokeStyle=P[g];ax.beginPath();
+  for(let i=0;i<sp.length;i++){if(grp[i]!==g)continue;const a=pp[i],b=sp[i];if(!ok(a,b))continue;
+   const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l<.3*dpr)continue;
+   const nx=-dy/l,ny=dx/l,w=Math.min(40*dpr,3*dpr+l*.8);
+   for(let k=0;k<K;k++){const o=(k/(K-1)-.5)*w;ax.moveTo(a[0]-dx*.8+nx*o,a[1]-dy*.8+ny*o);ax.lineTo(b[0]+nx*o,b[1]+ny*o)}}
+  ax.stroke()}
+ ax.globalAlpha=1;
+}
+function lay(sp,pp){
+ if(!pp)return;const P=dye(),L=Math.floor(T/6),th=(L%2?Math.PI/2:0)+.12*Math.sin(L*1.7),cx=Math.cos(th),cy=Math.sin(th);
+ ax.lineWidth=.7*dpr;ax.globalAlpha=.22;ax.strokeStyle=P[L%4];ax.beginPath();
+ for(let i=0;i<sp.length;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;
+  const v=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.min(10,Math.round(v/dpr*S.dens*.6+S.dens*1.5));
+  for(let k=0;k<n;k++){const t=Math.random(),x=a[0]+(b[0]-a[0])*t+(Math.random()-.5)*24*dpr,y=a[1]+(b[1]-a[1])*t+(Math.random()-.5)*24*dpr,h=(8+Math.random()*22)*dpr;
+   ax.moveTo(x-cx*h,y-cy*h);ax.lineTo(x+cx*h,y+cy*h)}}
+ ax.stroke();ax.globalAlpha=1;
+}
+let wf=0;
+function wet(sp,pp){
+ const col=hexA(dye()[1],.05);ax.globalAlpha=1;
+ for(let i=0;i<sp.length;i++){const b=sp[i],a=pp&&pp[i],v=a&&ok(a,b)?Math.hypot(b[0]-a[0],b[1]-a[1]):0,r=Math.min(70*dpr,18*dpr+v*1.5);
+  const g=ax.createRadialGradient(b[0],b[1],0,b[0],b[1],r);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');ax.fillStyle=g;ax.fillRect(b[0]-r,b[1]-r,2*r,2*r)}
+ if(++wf%5===0){ax.filter=`blur(${1.2*dpr}px)`;ax.drawImage(art,0,0);ax.filter='none'}
+}
+const tmp=document.createElement('canvas');let ff=0;
+function full(sp,pp,grp){
+ if(++ff%2===0&&sp.length){let cx=0,cy=0;sp.forEach(p=>{cx+=p[0];cy+=p[1]});cx/=sp.length;cy/=sp.length;
+  if(tmp.width!==W||tmp.height!==H){tmp.width=W;tmp.height=H}
+  const t=tmp.getContext('2d');t.clearRect(0,0,W,H);t.drawImage(art,0,0);
+  const k=.996;ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);
+  ax.setTransform(k,0,0,k,cx*(1-k),cy*(1-k));ax.drawImage(tmp,0,0);ax.setTransform(1,0,0,1,0,0)}
+ feltMode(sp,pp,grp,.5);
+}
+const OFF=Array.from({length:768},()=>[Math.random()*2-1,Math.random()*2-1]);
+function fibres(sp,pp,grp){
+ if(!pp)return;const P=dye(),K=3+Math.round(S.dens*7);
+ ax.lineWidth=.8*dpr;ax.globalAlpha=.3;
+ for(let g=0;g<4;g++){ax.strokeStyle=P[g];ax.beginPath();
+  for(let i=0;i<sp.length;i++){if(grp[i]!==g)continue;const a=pp[i],b=sp[i];if(!ok(a,b))continue;
+   const r=Math.min(30*dpr,2*dpr+Math.hypot(b[0]-a[0],b[1]-a[1])*.6),th=T*.4+i,c=Math.cos(th),s=Math.sin(th);
+   for(let k=0;k<K;k++){const o=OFF[(i*12+k)%OFF.length],x=(o[0]*c-o[1]*s)*r,y=(o[0]*s+o[1]*c)*r;
+    ax.moveTo(a[0]+x,a[1]+y);ax.quadraticCurveTo((a[0]+b[0])/2+x+(Math.random()-.5)*r,(a[1]+b[1])/2+y+(Math.random()-.5)*r,b[0]+x,b[1]+y)}}
+  ax.stroke()}
+ ax.globalAlpha=1;
+}
+const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field};
+
+/* ---------- overlay ---------- */
+let lastF=null;
+function overlay(){
+ ox.clearRect(0,0,W,H);if(!S.skel||!lastF)return;
+ const{F,sp}=lastF,P=dye(),n=F.pts.length;
+ ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
+ for(let i=0;i<n;i++){const j=F.parent[i];if(j>=0&&ok(sp[i],sp[j])){ox.moveTo(sp[j][0],sp[j][1]);ox.lineTo(sp[i][0],sp[i][1])}}
+ for(let k=0;k<HEM;k++){const a=sp[n+k],b=sp[n+(k+1)%HEM];if(ok(a,b)){ox.moveTo(a[0],a[1]);ox.lineTo(b[0],b[1])}}
+ ox.stroke();sp.forEach(p=>{ox.beginPath();ox.arc(p[0],p[1],2.2*dpr,0,TAU);ox.fill()});
+ if(S.proj==='wrap'){ox.globalAlpha=.35;ox.font=`italic ${11*dpr}px 'IBM Plex Mono',monospace`;ox.lineWidth=dpr;ox.beginPath();
+  const nW=PROFILE.walls||4;Array.from({length:nW+1},(_,i)=>Math.round(-180+i*360/nW)+'°').forEach((l,i)=>{const x=i*W/nW;ox.moveTo(x,0);ox.lineTo(x,8*dpr);ox.fillText(l,Math.min(W-30*dpr,Math.max(4*dpr,x+4*dpr)),20*dpr)});
+  ox.moveTo(0,H/2);ox.lineTo(10*dpr,H/2);ox.stroke()}
+ ox.globalAlpha=1;
+}
+
+/* ---------- loop ---------- */
+let last=performance.now(),disp=null,prevS=null,infoT=0,stT=0,cyT=0;
+function loop(now){
+ const raw=Math.min(.05,(now-last)/1000);last=now;
+ if(!S.paused){
+  const dt=raw*S.speed;T+=dt;
+  if(S.cycle&&(cyT+=dt)>S.cycleSec){cyT=0;dyeK=DYES[(DYES.indexOf(dyeK||S.pal)+1)%DYES.length]}
+  if(S.auto&&(stT+=dt)>S.stageSec){stT=0;const i=PROC.indexOf(S.mode);if(i===PROC.length-1&&!S.keep)clearArt();setMode(PROC[(i+1)%PROC.length])}
+  const F=getFrame(dt);
+  if(!disp||disp.length!==F.pts.length){disp=F.pts.map(p=>p.slice());prevS=null;hem=null}
+  F.pts.forEach((p,i)=>{const f=1-S.drag*F.weight[i]*.95;for(let d=0;d<3;d++)disp[i][d]+=(p[d]-disp[i][d])*f});
+  updHem(disp[F.root],F.heading);
+  const sp=disp.concat(hem.map(h=>h.p)).map(proj),grp=F.group.concat(hem.map(()=>3));
+  if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
+  MODES[S.mode](sp,prevS,grp);
+  prevS=sp;lastF={F:{pts:disp,parent:F.parent},sp};
+  frames++;if((infoT-=raw)<0){infoT=.25;info(F)}
+ }
+ overlay();requestAnimationFrame(loop);
+}
+
+
+/* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
+const FS=window.FeltSettings,panel=$('#controls');
+FS.buildPanel(panel);
+const SCALE={drag:100,dens:100,fade:100};
+function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}}
+function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
+function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
+const AFTER={
+ auto(){if(S.auto){clearArt();stT=0;setMode('card')}updBar()},
+ palette(){dyeK=null;stage.style.background=PAL[S.pal].bg;clearArt()},
+ cycle(){cyT=0;if(!S.cycle)dyeK=null},
+ source(){if(S.src==='bvh'&&!B){msg('Load a BVH file first. Showing the performer until then.');setSrc('perform')}else if(S.src==='live'&&!live){msg('No live feed yet: a relay has to call felt.push(). Showing the performer until then.');setSrc('perform')}else setSrc(S.src)},
+ clear(){clearArt();prevS=null;fp=[]}
+};
+function onPanel(e){const s=FS.byId[e.target.id];readAll();updVals();if(s&&s.after&&e.type==='change')AFTER[s.after]()}
+panel.addEventListener('input',onPanel);panel.addEventListener('change',onPanel);
+function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0]}
+function setSrc(v){S.src=v;const el=$('#ctrlSource');if(el)el.value=v;disp=null}
+panel.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){stT=0;setMode(b.dataset.mode)}});
+const clearAll=()=>AFTER.clear();
+const togglePanel=on=>{panel.classList.toggle('hidden',on===undefined?!panel.classList.contains('hidden'):!on)};
+const diag=$('#diagnostics'),toggleDiag=()=>{diag.classList.toggle('hidden');$('#cpInfoHead').setAttribute('aria-pressed',String(!diag.classList.contains('hidden')))};
+function togglePause(){S.paused=!S.paused;const p=$('#cpPause');p.innerHTML=FS.iconSvg(S.paused?'play_arrow':'pause',20);p.title=S.paused?'Resume (P)':'Pause (P)';$('#diagPaused').classList.toggle('hidden',!S.paused)}
+function fullscreen(){const d=document;try{if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
+$('#cpInfoHead').onclick=toggleDiag;$('#cpClearHead').onclick=clearAll;$('#cpPause').onclick=togglePause;
+$('#cpClose').onclick=()=>togglePanel(false);$('#cpGrab').onclick=()=>togglePanel(false);$('#diagClose').onclick=toggleDiag;
+$('#cpClear').onclick=clearAll;$('#cpFullscreen').onclick=fullscreen;
+$('#cpResetAll').onclick=()=>FS.SETTINGS.forEach(s=>setInput(s.id,s.default));
+const prof=$('#cpProfile');prof.value=PREVIEW?'igloo-preview':PROFILE_KEY;$('#cpStage').textContent=PROFILE.label+(PREVIEW?', preview':'');
+prof.onchange=()=>{const q=new URLSearchParams(location.search);q.delete('preview');if(prof.value==='igloo-preview'){q.set('stage','igloo');q.set('preview','')}else q.set('stage',prof.value);location.search=q.toString().replace('preview=','preview')};
+
+/* BVH files: button, bottom bar or drop onto the picture. Nothing is uploaded. */
+const fileIn=document.createElement('input');fileIn.type='file';fileIn.accept='.bvh,text/plain';fileIn.hidden=true;document.body.appendChild(fileIn);
+const readFile=f=>{if(!f)return;f.text().then(t=>{try{loadBVH(t,f.name)}catch(err){msg('Could not read that BVH: '+err.message)}})};
+$('#cpBvh').onclick=()=>fileIn.click();fileIn.onchange=()=>readFile(fileIn.files[0]);
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop-on')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop-on')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop-on');readFile(e.dataTransfer.files[0])});
+
+/* Info panel (D) */
+let frames=0,fpsT=performance.now();
+function info(F){
+ $('#diagSource').textContent=F.info;
+ $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
+ $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
+ const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
+}
+$('#diagVersion').textContent=($('#feltVersion')||{}).textContent||'';$('#diagStage').textContent=PROFILE.label;
+
+/* Bottom bar (as Spot's #touchBar): not on the Igloo walls */
+const BAR_UI=!PROFILE.walls||PREVIEW;let barT=null;
+function updBar(){const b=$('#tbProcess');if(b)b.setAttribute('aria-pressed',String(!!S.auto))}
+function showBar(){const bar=$('#touchBar');if(!bar)return;bar.style.opacity='1';bar.style.pointerEvents='auto';clearTimeout(barT);
+ barT=setTimeout(()=>{if(bar.matches(':hover, :focus-within'))return showBar();bar.style.opacity='0';bar.style.pointerEvents='none'},3000)}
+if(BAR_UI){const bar=document.createElement('div');bar.id='touchBar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Display controls');
+ const mk=(id,label,icon,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.innerHTML=`${FS.iconSvg(icon,22)}<span>${label}</span>`;b.addEventListener('click',e=>{e.stopPropagation();fn();showBar()});bar.appendChild(b)};
+ mk('tbBvh','Motion file','view_in_ar',()=>fileIn.click());
+ mk('tbProcess','Process','layers',()=>setInput('ctrlAuto',!S.auto));
+ mk('tbClear','Clear','restart_alt',clearAll);
+ mk('tbControls','Controls','tune',()=>togglePanel());
+ mk('tbAbout','About','spot',()=>setAbout(true));
+ document.body.appendChild(bar);showBar();
+ addEventListener('mousemove',()=>{if(!TOUCH)showBar()});
+ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#touchBar'))showBar()});}
+
+/* About inside the app: the start screen's drawer, read from about.html */
+let about=null;
+function setAbout(on){
+ if(!about){about=document.createElement('div');about.id='appAbout';
+  about.innerHTML='<div class="start-drawer"><button type="button" class="start-strip" aria-label="Close About"><span class="strip-label">Felt · About</span><span class="strip-icon" aria-hidden="true">+</span></button><aside class="start-panel" aria-label="About Felt"><div class="sa-content"><p><a href="about.html" target="_blank" rel="noopener">About Felt</a></p></div><footer class="sp-foot"><span>© 2026 pkwr</span><a href="about.html" target="_blank" rel="noopener">Open as a page</a></footer></aside></div>';
+  document.body.appendChild(about);const dr=about.querySelector('.start-drawer');
+  about.querySelector('.start-strip').onclick=()=>setAbout(false);
+  about.addEventListener('pointerdown',e=>{if(!dr.contains(e.target))setAbout(false)});
+  fetch('about.html').then(r=>r.text()).then(h=>{const m=new DOMParser().parseFromString(h,'text/html').querySelector('main');if(!m)return;m.querySelectorAll('footer, .eyebrow').forEach(n=>n.remove());about.querySelector('.sa-content').innerHTML=m.innerHTML}).catch(()=>{})}
+ about.classList.toggle('is-on',on);requestAnimationFrame(()=>about.querySelector('.start-drawer').classList.toggle('is-open',on));
+}
+
+/* Igloo preview: the full 11520-wide stage at window height, panned slowly (as Spot's ?preview) */
+if(PREVIEW){document.body.classList.add('preview-pan');let t0=performance.now();
+ const pan=now=>{const sw=stage.offsetWidth,room=Math.max(0,sw-innerWidth),k=.5+.5*Math.sin((now-t0)/90000*TAU);stage.style.transform=`translateX(${-room*k}px)`;requestAnimationFrame(pan)};requestAnimationFrame(pan)}
+if(PROFILE_KEY!=='desktop')document.body.classList.add('stage-'+PROFILE_KEY);
+
+/* Keys: C controls, P pause, A process, X clear, K skeleton, F fullscreen, D info, 1–8 modes */
+const KEYMODES=['card','lay','wet','rub','full','fibres','felt','field'];
+addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range'&&e.target.type!=='checkbox')return;
+ if(document.documentElement.classList.contains('show-start'))return;
+ const k=e.key.toLowerCase();
+ if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
+ else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();
+ else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
+ else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}
+});
+
+/* Start */
+readAll();updVals();
+if(PROFILE_KEY==='phone'&&!Q.has('proj'))setInput('ctrlProj','front');
+/* Igloo: walls are 11× wider than tall, so true proportions need a narrow vertical view and a farther body */
+if(PROFILE_KEY==='igloo'){setInput('ctrlVfov',40);setInput('ctrlDist',4.5)}
+stage.style.background=PAL[S.pal].bg;
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+setMode(S.mode);
+requestAnimationFrame(loop);
+}
