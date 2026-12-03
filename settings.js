@@ -52,6 +52,8 @@
       help: "Slowly turns the image around the room, so layers wrap the 360°." },
     { id: "ctrlVfov", type: "range", label: "Vertical view", min: 30, max: 180, step: 1, default: 100, int: true, format: "degrees", param: "vfov",
       help: "How much of the vertical field the screen height shows in 360° wrap. Smaller = a larger figure." },
+    { id: "ctrlZoom", type: "range", label: "Zoom", min: 1, max: 6, step: 0.1, default: 1, format: "times", param: "zoom",
+      help: "Magnifies the view around the body and follows it. Display only. Same as Z, or the mouse wheel." },
     { id: "ctrlSkel", type: "switch", label: "Show skeleton", default: true, param: "skel", help: "Same as K." },
     { id: "ctrlHemRing", type: "switch", label: "Show hem ring", default: false, param: "hemRing",
       help: "The ring of points hanging below the hips stands in for the robe's hem. Hidden or not, it still sheds fibre into the piece." },
@@ -78,7 +80,7 @@
       { section: "Robe and gesture", items: ["ctrlDrag", "ctrlSpread", "ctrlSpeed", "ctrlDist"] },
     ] },
     { tab: "show", label: "Show", icon: "slideshow", group: true, blocks: [
-      { section: "Room", items: ["ctrlProj", "ctrlDrift", "ctrlVfov", "ctrlSkel", "ctrlHemRing"] },
+      { section: "Room", items: ["ctrlProj", "ctrlDrift", "ctrlVfov", "ctrlZoom", "ctrlSkel", "ctrlHemRing"] },
       { section: "Profile", items: [{ widget: "profile" }] },
       { section: "Output", items: [{ widget: "output" }] },
       { section: "Keys", items: [{ widget: "keys" }] },
@@ -330,7 +332,7 @@
       case "keys":
         return (
           `<dl class="cp-keys">` +
-          [["V", "Camera on / off"], ["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
+          [["V", "Camera on / off"], ["Z", "Zoom 1× / 2× / 4×"], ["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
             ["F", "Fullscreen"], ["D", "Info panel"], ["1–9", "Stages and modes"]]
             .map(([k, l]) => `<dt><kbd>${k}</kbd></dt><dd>${l}</dd>`).join("") +
           `</dl>`

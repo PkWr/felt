@@ -1465,3 +1465,4 @@ html.show-start #startScreen { display: block; background: #000; --strip-w: 44px
 .start-scroll p:hover, .start-scroll .start-title:hover { text-decoration: underline wavy var(--spot-yellow); text-decoration-thickness: .04em; text-underline-offset: .14em; text-decoration-skip-ink: none; }
 @keyframes feltScroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 @media (prefers-reduced-motion: reduce) { .start-scroll { overflow: auto; -webkit-mask-image: none; mask-image: none; } .start-scroll-inner { animation: none; } .start-loop[aria-hidden] { display: none; } }
+#stage { overflow: hidden; }

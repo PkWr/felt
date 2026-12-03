@@ -251,7 +251,7 @@ function field(sp,pp){
  ax.lineWidth=.8*dpr;paths.forEach((pa,g)=>{ax.globalAlpha=g===3?.05:.25;ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1;
 }
 /* ---------- felting stages ---------- */
-const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],keratin:['Keratin','Free mode: odour drifts through the room and is wafted by every gesture; the fibre the body lays down draws it in and locks it, so the denser the felt, the cleaner the air.']};
+const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],keratin:['Keratin','Free mode: odour (green specks) and bacteria (pink rods) drift through the room. Gestures waft the odour far; bacteria are slow and multiply in open air; the fibre the body lays down draws it in and locks it, so the denser the felt, the cleaner the air.']};
 const PROC=['card','lay','wet','rub','full'];
 const hexA=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
 function card(sp,pp,grp){
@@ -305,32 +305,43 @@ function fibres(sp,pp,grp){
 /* Keratin: odour drifts through the room; wool's keratin binds it. The fibre the
    body lays down (as in Felt) pulls odour in and locks it into the piece, so the
    denser the felt, the cleaner the air. Moving limbs waft the odour (stir()). Another form of resistance. */
-let DN=null,OD=[],odT=0,odN=0;
+let DN=null,OD=[],odT=0,odN=0,baN=0,odStat=[0,0];
 const cellAt=(x,y)=>Math.min(rows-1,Math.max(0,y/cell|0))*cols+Math.min(cols-1,Math.max(0,x/cell|0));
-const odSpawn=()=>({x:Math.random()*W,y:Math.random()*H,vx:0,vy:0});
+const odSpawn=(b,x,y)=>({x:x??Math.random()*W,y:y??Math.random()*H,vx:0,vy:0,b,a:Math.random()*TAU});
+/* Two kinds in the air. Odour: fine, quick, carried far by every gesture, and bound
+   readily by keratin; it seeps back in from the room. Bacteria: larger, slow, barely
+   wafted, harder to trap, and they multiply in open air but not inside the felt. */
 function keratin(sp,pp,grp){
  if(!DN||DN.length!==cols*rows)DN=new Float32Array(cols*rows);
  feltMode(sp,pp,grp,1,true);stir(sp,pp,.93);
  if(!S.keep)for(let i=0;i<DN.length;i++)DN[i]*=.998;
- odN=300+Math.round(S.dens*1200);
- if(!OD.length)for(let i=0;i<odN;i++)OD.push(odSpawn());
- if(OD.length<odN&&++odT%4===0)OD.push(odSpawn());
- const lock=new Path2D(),r=1.3*dpr,D=k=>DN[k]||0;
+ odN=300+Math.round(S.dens*1200);baN=Math.round(odN*.35);
+ if(!OD.length){for(let i=0;i<odN;i++)OD.push(odSpawn(false));for(let i=0;i<baN;i++)OD.push(odSpawn(true))}
+ let nO=0,nB=0;for(const o of OD)o.b?nB++:nO++;
+ if(nO<odN&&++odT%4===0)OD.push(odSpawn(false));
+ if(nB<3)OD.push(odSpawn(true));
+ const lockO=new Path2D(),lockB=new Path2D(),r=1.3*dpr,D=k=>DN[k]||0,born=[];
  for(const o of OD){
-  const c=cellAt(o.x,o.y),gx=D(c+1)-D(c-1),gy=D(c+cols)-D(c-cols);
-  o.vx=o.vx*.94+(Math.random()-.5)*.35+gx*.6+FX[c]*.12;o.vy=o.vy*.94+(Math.random()-.5)*.35+gy*.6+FY[c]*.12-.01;
+  const c=cellAt(o.x,o.y),gx=D(c+1)-D(c-1),gy=D(c+cols)-D(c-cols),d=D(c);
+  if(o.b){o.vx=o.vx*.9+(Math.random()-.5)*.12+gx*.25+FX[c]*.03;o.vy=o.vy*.9+(Math.random()-.5)*.12+gy*.25+FY[c]*.03;o.a+=(Math.random()-.5)*.2}
+  else{o.vx=o.vx*.94+(Math.random()-.5)*.35+gx*.6+FX[c]*.12;o.vy=o.vy*.94+(Math.random()-.5)*.35+gy*.6+FY[c]*.12-.01}
   o.x+=o.vx*dpr;o.y+=o.vy*dpr;
   if(o.x<0||o.x>=W){if(S.proj==='wrap')o.x=(o.x+W)%W;else{o.vx*=-1;o.x=Math.min(W-1,Math.max(0,o.x))}}
   if(o.y<0||o.y>=H){o.vy*=-1;o.y=Math.min(H-1,Math.max(0,o.y))}
-  if(Math.random()<Math.min(.5,D(c)*.06)){o.dead=true;lock.rect(o.x-r/2,o.y-r/2,r,r)}
+  if(Math.random()<Math.min(o.b?.2:.5,d*(o.b?.02:.06))){o.dead=true;if(o.b){lockB.moveTo(o.x+2.2*dpr,o.y);lockB.arc(o.x,o.y,2.2*dpr,0,TAU)}else lockO.rect(o.x-r/2,o.y-r/2,r,r)}
+  else if(o.b&&nB+born.length<baN*1.6&&Math.random()<.0025/(1+d*20))born.push(odSpawn(true,o.x+(Math.random()-.5)*4*dpr,o.y+(Math.random()-.5)*4*dpr));
  }
- OD=OD.filter(o=>!o.dead);
- ax.globalAlpha=.9;ax.fillStyle=dye()[1];ax.fill(lock);ax.globalAlpha=1;
+ OD=OD.filter(o=>!o.dead).concat(born);
+ nO=0;nB=0;for(const o of OD)o.b?nB++:nO++;
+ odStat=[nO/odN,nB/baN];
+ const P=dye();ax.globalAlpha=.9;ax.fillStyle=P[1];ax.fill(lockO);ax.strokeStyle=P[2];ax.lineWidth=.9*dpr;ax.stroke(lockB);ax.globalAlpha=1;
 }
 function drawOdour(){
  if(S.mode!=='keratin'||!OD.length)return;
- ox.globalAlpha=.55;ox.fillStyle='#b5c27a';const r=1.6*dpr;
- for(const o of OD)ox.fillRect(o.x-r/2,o.y-r/2,r,r);ox.globalAlpha=1;
+ const r=1.6*dpr,rods=new Path2D();ox.globalAlpha=.55;ox.fillStyle='#b5c27a';
+ for(const o of OD){if(!o.b){ox.fillRect(o.x-r/2,o.y-r/2,r,r);continue}
+  const cx=Math.cos(o.a)*2.4*dpr,cy=Math.sin(o.a)*2.4*dpr;rods.moveTo(o.x-cx,o.y-cy);rods.lineTo(o.x+cx,o.y+cy)}
+ ox.globalAlpha=.8;ox.strokeStyle='#d08fb8';ox.lineCap='round';ox.lineWidth=2*dpr;ox.stroke(rods);ox.lineCap='butt';ox.globalAlpha=1;
 }
 const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,keratin};
 
@@ -349,6 +360,14 @@ function overlay(){
  ox.globalAlpha=1;
 }
 
+/* ---------- zoom: magnifies the view around the body (follows it smoothly). Display only; the piece itself is unchanged. ---------- */
+let zf=[.5,.5],zs=1;
+function zoomTo(p){
+ zs+=(S.zoom-zs)*.08;if(p){zf[0]+=(p[0]/W-zf[0])*.05;zf[1]+=(p[1]/H-zf[1])*.05}
+ const t=zs>1.001?`scale(${zs.toFixed(3)})`:'',o=`${(zf[0]*100).toFixed(2)}% ${(zf[1]*100).toFixed(2)}%`;
+ for(const c of [art,ov]){c.style.transformOrigin=o;c.style.transform=t}
+}
+
 /* ---------- loop ---------- */
 let last=performance.now(),disp=null,prevS=null,infoT=0,stT=0,cyT=0;
 function loop(now){
@@ -364,7 +383,7 @@ function loop(now){
   const sp=disp.concat(hem.map(h=>h.p)).map(proj),grp=F.group.concat(hem.map(()=>3));
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
   MODES[S.mode](sp,prevS,grp);
-  prevS=sp;lastF={F:{pts:disp,parent:F.parent},sp};
+  prevS=sp;lastF={F:{pts:disp,parent:F.parent},sp};zoomTo(sp[0]);
   frames++;if((infoT-=raw)<0){infoT=.25;info(F)}
  }
  overlay();requestAnimationFrame(loop);
@@ -416,7 +435,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
- $('#diagMode').textContent=STAGES[S.mode][0]+(S.mode==='keratin'&&odN?` · air ${Math.round(100*(1-OD.length/odN))}% clean`:'');
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.mode==='keratin'&&odN?` · in the air: odour ${Math.round(100*odStat[0])}%, bacteria ${Math.round(100*odStat[1])}% of the start`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
@@ -463,10 +482,13 @@ addEventListener('keydown',e=>{
  if(document.documentElement.classList.contains('show-start'))return;
  const k=e.key.toLowerCase();
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
- else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();
+ else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
  else if(/^[1-9]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}
 });
+
+/* Mouse wheel over the picture zooms too. */
+stage.addEventListener('wheel',e=>{e.preventDefault();setInput('ctrlZoom',Math.min(6,Math.max(1,Math.round((S.zoom*Math.exp(-e.deltaY*.002))*10)/10)))},{passive:false});
 
 /* Start */
 readAll();updVals();
