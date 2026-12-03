@@ -226,15 +226,19 @@ function feltMode(sp,pp,grp,sc=1,rec=false){
 }
 let FX,FY,cols,rows,cell,fp=[];
 function initField(){cell=22*dpr;cols=Math.ceil(W/cell)+1;rows=Math.ceil(H/cell)+1;FX=new Float32Array(cols*rows);FY=new Float32Array(cols*rows);fp=[]}
-function field(sp,pp){
- const N=1200+Math.round(S.dens*4800);
- while(fp.length<N)fp.push({x:Math.random()*W,y:Math.random()*H,l:Math.random()*200});
- if(fp.length>N)fp.length=N;
- for(let i=0;i<FX.length;i++){FX[i]*=.96;FY[i]*=.96}
+/* Moving joints push the air: their screen velocity is spread into a grid that decays. Used by Field and Keratin. */
+function stir(sp,pp,decay){
+ for(let i=0;i<FX.length;i++){FX[i]*=decay;FY[i]*=decay}
  if(pp)for(let i=0;i<sp.length;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;
   const vx=(b[0]-a[0])/dpr,vy=(b[1]-a[1])/dpr,cx=Math.floor(b[0]/cell),cy=Math.floor(b[1]/cell);
   for(let dy=-4;dy<=4;dy++){const y=cy+dy;if(y<0||y>=rows)continue;
    for(let dx=-4;dx<=4;dx++){const x=((cx+dx)%cols+cols)%cols,f=Math.exp(-(dx*dx+dy*dy)/6)*.18;FX[y*cols+x]+=vx*f;FY[y*cols+x]+=vy*f}}}
+}
+function field(sp,pp){
+ const N=1200+Math.round(S.dens*4800);
+ while(fp.length<N)fp.push({x:Math.random()*W,y:Math.random()*H,l:Math.random()*200});
+ if(fp.length>N)fp.length=N;
+ stir(sp,pp,.96);
  const P=dye(),paths=[0,1,2,3].map(()=>new Path2D());
  for(const p of fp){
   const c=Math.min(rows-1,Math.max(0,p.y/cell|0))*cols+Math.min(cols-1,Math.max(0,p.x/cell|0));
@@ -247,7 +251,7 @@ function field(sp,pp){
  ax.lineWidth=.8*dpr;paths.forEach((pa,g)=>{ax.globalAlpha=g===3?.05:.25;ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1;
 }
 /* ---------- felting stages ---------- */
-const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],keratin:['Keratin','Free mode: odour drifts through the room; the fibre the body lays down draws it in and locks it, so the denser the felt, the cleaner the air.']};
+const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],keratin:['Keratin','Free mode: odour drifts through the room and is wafted by every gesture; the fibre the body lays down draws it in and locks it, so the denser the felt, the cleaner the air.']};
 const PROC=['card','lay','wet','rub','full'];
 const hexA=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
 function card(sp,pp,grp){
@@ -300,13 +304,13 @@ function fibres(sp,pp,grp){
 }
 /* Keratin: odour drifts through the room; wool's keratin binds it. The fibre the
    body lays down (as in Felt) pulls odour in and locks it into the piece, so the
-   denser the felt, the cleaner the air. Another form of resistance. */
+   denser the felt, the cleaner the air. Moving limbs waft the odour (stir()). Another form of resistance. */
 let DN=null,OD=[],odT=0,odN=0;
 const cellAt=(x,y)=>Math.min(rows-1,Math.max(0,y/cell|0))*cols+Math.min(cols-1,Math.max(0,x/cell|0));
 const odSpawn=()=>({x:Math.random()*W,y:Math.random()*H,vx:0,vy:0});
 function keratin(sp,pp,grp){
  if(!DN||DN.length!==cols*rows)DN=new Float32Array(cols*rows);
- feltMode(sp,pp,grp,1,true);
+ feltMode(sp,pp,grp,1,true);stir(sp,pp,.93);
  if(!S.keep)for(let i=0;i<DN.length;i++)DN[i]*=.998;
  odN=300+Math.round(S.dens*1200);
  if(!OD.length)for(let i=0;i<odN;i++)OD.push(odSpawn());
@@ -314,7 +318,7 @@ function keratin(sp,pp,grp){
  const lock=new Path2D(),r=1.3*dpr,D=k=>DN[k]||0;
  for(const o of OD){
   const c=cellAt(o.x,o.y),gx=D(c+1)-D(c-1),gy=D(c+cols)-D(c-cols);
-  o.vx=o.vx*.94+(Math.random()-.5)*.35+gx*.6;o.vy=o.vy*.94+(Math.random()-.5)*.35+gy*.6-.01;
+  o.vx=o.vx*.94+(Math.random()-.5)*.35+gx*.6+FX[c]*.12;o.vy=o.vy*.94+(Math.random()-.5)*.35+gy*.6+FY[c]*.12-.01;
   o.x+=o.vx*dpr;o.y+=o.vy*dpr;
   if(o.x<0||o.x>=W){if(S.proj==='wrap')o.x=(o.x+W)%W;else{o.vx*=-1;o.x=Math.min(W-1,Math.max(0,o.x))}}
   if(o.y<0||o.y>=H){o.vy*=-1;o.y=Math.min(H-1,Math.max(0,o.y))}
