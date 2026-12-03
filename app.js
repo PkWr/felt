@@ -8,11 +8,11 @@
 const $=s=>document.querySelector(s);
 const art=$('#art'),ov=$('#ov'),stage=$('#stage');
 const ax=art.getContext('2d'),ox=ov.getContext('2d');
-const PAL={undyed:{bg:'#14120f',c:['#f1ebdd','#cbbfa9','#9a8a74','#6d5f50']},indigo:{bg:'#0a0f1f',c:['#e4e9f6','#7d93d4','#3b5bb0','#b9c6e6']},madder:{bg:'#190d0b',c:['#f5e6da','#d2513f','#9a2f25','#e7ab92']},weld:{bg:'#12110a',c:['#f4ecc8','#d9b437','#8f7a1e','#e8d58a']},fleece:{bg:'#ebe5d7',c:['#26211b','#5a4d40','#8b7a65','#3b3a55']}};
+const PAL={undyed:{bg:'#14120f',c:['#f1ebdd','#cbbfa9','#9a8a74','#6d5f50']},indigo:{bg:'#0a0f1f',c:['#e4e9f6','#7d93d4','#3b5bb0','#b9c6e6']},madder:{bg:'#190d0b',c:['#f5e6da','#d2513f','#9a2f25','#e7ab92']},weld:{bg:'#12110a',c:['#f4ecc8','#d9b437','#8f7a1e','#e8d58a']},cochineal:{bg:'#170a10',c:['#f7e1ea','#c8285a','#8a1238','#ee9ab4']},walnut:{bg:'#100c09',c:['#eadccb','#9b7653','#6b4c33','#c9ab8a']},logwood:{bg:'#110b18',c:['#ece2f4','#7b4fa3','#4e2c70','#bfa0d8']},onion:{bg:'#160e07',c:['#fbe9d2','#e08a2c','#a8561a','#f2bd7c']},lichen:{bg:'#120a14',c:['#f3e1f0','#b0558f','#7a2f63','#dda3cb']},oakgall:{bg:'#0d0e0e',c:['#e6e6e1','#8d918f','#5a5f5f','#b9bcb7']},fleece:{bg:'#ebe5d7',c:['#26211b','#5a4d40','#8b7a65','#3b3a55']}};
 const S={mode:'felt',paused:false};
 let W=1,H=1,dpr=1,T=0;
 const TAU=Math.PI*2;
-let dyeK=null;const DYES=['undyed','madder','weld','indigo'],dye=()=>PAL[dyeK||S.pal].c;
+let dyeK=null;const DYES=['undyed','madder','onion','weld','walnut','cochineal','lichen','logwood','indigo','oakgall'],dye=()=>PAL[dyeK||S.pal].c;
 const msg=t=>{const el=$('#cpBvhStatus');if(el)el.textContent=t;const w=$('#diagWarning');if(w){w.textContent=t;w.classList.toggle('hidden',!/Could not/.test(t))}};
 
 function clearArt(){ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);parts=[];}

@@ -28,7 +28,7 @@
 
     // Colour
     { id: "ctrlPal", type: "select", label: "Wool", default: "undyed", param: "pal", after: "palette",
-      options: [["undyed", "Undyed"], ["indigo", "Indigo"], ["madder", "Madder"], ["weld", "Weld"], ["fleece", "Fleece (light ground)"]] },
+      options: [["undyed", "Undyed"], ["indigo", "Indigo (blue)"], ["madder", "Madder (red)"], ["weld", "Weld (yellow)"], ["onion", "Onion skin (amber)"], ["walnut", "Walnut (brown)"], ["cochineal", "Cochineal (crimson)"], ["lichen", "Lichen (orchil violet)"], ["logwood", "Logwood (purple)"], ["oakgall", "Oak gall and iron (grey)"], ["fleece", "Fleece (light ground)"]] },
     { id: "ctrlCycle", type: "switch", label: "Cycle dyes", default: true, param: "cycle", after: "cycle",
       help: "Changes the dye on a timer without clearing, so each pass lands in a new colour." },
     { id: "ctrlCycleSec", type: "range", label: "Each dye lasts", min: 3, max: 60, step: 1, default: 12, int: true, format: "seconds", param: "cycleSec" },
