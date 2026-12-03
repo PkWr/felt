@@ -13,7 +13,7 @@ Felt is a motion tool for the Felt research project (Patrick Walker and Agnete S
 
 ## Using it
 
-- **V** camera · **Z** zoom · **C** controls · **P** pause · **A** run the process · **X** clear · **K** skeleton · **F** fullscreen · **D** info panel · **1–8** stages and modes · **9 / 0** Keratin / Lanolin (resistances, stackable)
+- **V** camera · **Z** zoom · **C** controls · **P** pause · **A** run the process · **X** clear · **K** skeleton · **F** fullscreen · **D** info panel · **1–8** stages and modes · **9 / 0 / W** Keratin / Lanolin / Shed (resistances, stackable)
 - A bar at the bottom (Camera · Motion file · Process · Clear · Controls · About) appears when you move the mouse or tap.
 - **Keep layers** stops all fading; **Cycle dyes** changes colour on a timer without clearing, so passes build up in layers.
 

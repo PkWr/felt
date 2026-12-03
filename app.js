@@ -15,7 +15,7 @@ const TAU=Math.PI*2;
 let dyeK=null;const DYES=['undyed','madder','onion','weld','walnut','cochineal','lichen','logwood','indigo','oakgall'],dye=()=>PAL[dyeK||S.pal].c;
 const msg=t=>{const el=$('#cpBvhStatus');if(el)el.textContent=t;const w=$('#diagWarning');if(w){w.textContent=t;w.classList.toggle('hidden',!/Could not/.test(t))}};
 
-function clearArt(){ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);parts=[];if(DN)DN.fill(0);OD=[];}
+function clearArt(){ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);parts=[];if(DN)DN.fill(0);OD=[];if(WT)WT.fill(0);WD=[];wStat=[0,0];}
 /* ---------- stage profiles (as Spot): desktop fits the window; phone and igloo are fixed sizes ---------- */
 const Q=new URLSearchParams(location.search);
 const TOUCH=matchMedia('(pointer: coarse)').matches;
@@ -313,13 +313,15 @@ const odSpawn=(b,x,y)=>({x:x??Math.random()*W,y:y??Math.random()*H,vx:0,vy:0,b,a
    wafted, harder to trap, and they multiply in open air but not inside the felt. */
 /* Resistances run on top of any mode: the moving body lays fibre density into DN
    (plus Felt/Rub fibres, recorded in feltMode), and the air particles react to it. */
-function airStep(sp,pp,useO,useB){
+function layDN(sp,pp){
  if(!DN||DN.length!==cols*rows)DN=new Float32Array(cols*rows);
  if(pp)for(let i=0;i<sp.length;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;
   const v=Math.hypot(b[0]-a[0],b[1]-a[1])/dpr,amt=.02*(1+v*.5)*(.5+S.dens),cx=Math.floor(b[0]/cell),cy=Math.floor(b[1]/cell);
   for(let dy=-2;dy<=2;dy++){const y=cy+dy;if(y<0||y>=rows)continue;for(let dx=-2;dx<=2;dx++){const x=((cx+dx)%cols+cols)%cols;DN[y*cols+x]+=amt*Math.exp(-(dx*dx+dy*dy)/3)}}}
  if(S.mode!=='field')stir(sp,pp,.93);
  if(!S.keep)for(let i=0;i<DN.length;i++)DN[i]*=.998;
+}
+function airStep(sp,pp,useO,useB){
  odN=300+Math.round(S.dens*1200);baN=Math.round(odN*.35);
  OD=OD.filter(o=>o.b?useB:useO);
  if(!OD.length){if(useO)for(let i=0;i<odN;i++)OD.push(odSpawn(false));if(useB)for(let i=0;i<baN;i++)OD.push(odSpawn(true))}
@@ -342,6 +344,39 @@ function airStep(sp,pp,useO,useB){
  odStat=[nO/odN,nB/baN];
  const P=dye();ax.globalAlpha=.9;ax.fillStyle=P[1];ax.fill(lockO);ax.globalAlpha=.55;ax.strokeStyle=P[3];ax.lineWidth=.7*dpr;ax.stroke(lockB);ax.globalAlpha=1;
 }
+/* Shed: water. Felt resists water but is not waterproof. Rain falls through the room;
+   on dense felt it beads and runs off; on sparse felt, or where the same spot keeps
+   getting wet, it soaks in and the wool darkens. */
+let WD=[],WT=null,wStat=[0,0];
+function rain(){
+ if(!WT||WT.length!==cols*rows)WT=new Float32Array(cols*rows);
+ const n=1+Math.round(S.dens*3);for(let i=0;i<n;i++)if(Math.random()<.6)WD.push({x:Math.random()*W,y:-5,vx:0,vy:2+Math.random()*2,bead:false});
+ const D=k=>DN[k]||0,soak=new Path2D(),bg=PAL[S.pal].bg;
+ for(const w of WD){
+  const c=cellAt(w.x,w.y),d=D(c);
+  w.vx=w.vx*.9+FX[c]*.05;w.vy=Math.min(w.vy+.15,9);
+  // First touch decides: the denser and drier the felt, the more likely the drop beads.
+  if(!w.hit&&d>.3){w.hit=1;
+   const dA=Math.max(d,D(c+cols),D(c+2*cols),D(c+3*cols));
+   if(Math.random()<Math.min(.95,dA/3)*Math.max(0,1-WT[c]/6)){w.bead=true;w.shed=1;WT[c]+=.05}
+   else{w.dead=1;w.soaked=1;WT[c]+=.5;soak.moveTo(w.x+3*dpr,w.y);soak.arc(w.x,w.y,(2+Math.random()*3)*dpr,0,TAU)}}
+  if(w.bead&&d>.3){const gx=D(c+1)-D(c-1);w.vx-=Math.sign(gx||Math.random()-.5)*.35;w.vy*=.75}
+  w.x+=w.vx*dpr;w.y+=w.vy*dpr;
+  if(w.x<0||w.x>=W){if(S.proj==='wrap')w.x=(w.x+W)%W;else w.dead=1}
+  if(w.y>H)w.dead=1;
+ }
+ let sh=0,so=0;for(const w of WD){if(w.soaked)so++;else if(w.shed===1){sh++;w.shed=2}}
+ wStat=[wStat[0]*.99+sh,wStat[1]*.99+so];
+ WD=WD.filter(w=>!w.dead);if(WD.length>3000)WD.splice(0,WD.length-3000);
+ for(let i=0;i<WT.length;i++)WT[i]*=.999;
+ ax.globalAlpha=.12;ax.fillStyle=bg;ax.fill(soak);ax.globalAlpha=1;
+}
+function drawRain(){
+ if(!S.resW||!WD.length)return;
+ const streak=new Path2D(),beads=new Path2D(),r=1.4*dpr;
+ for(const w of WD){if(w.bead){beads.moveTo(w.x+r,w.y);beads.arc(w.x,w.y,r,0,TAU)}else{streak.moveTo(w.x,w.y);streak.lineTo(w.x-w.vx*dpr,w.y-w.vy*1.6*dpr)}}
+ ox.globalAlpha=.45;ox.strokeStyle='#cfe1ea';ox.lineWidth=.9*dpr;ox.stroke(streak);ox.globalAlpha=.8;ox.fillStyle='#e6f2f7';ox.fill(beads);ox.globalAlpha=1;
+}
 function drawOdour(){
  if(!(S.resK||S.resL)||!OD.length)return;
  const r=1.6*dpr,rods=new Path2D();ox.globalAlpha=.55;ox.fillStyle='#b5c27a';
@@ -354,7 +389,7 @@ const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field};
 /* ---------- overlay ---------- */
 let lastF=null;
 function overlay(){
- ox.clearRect(0,0,W,H);drawOdour();if(!S.skel||!lastF)return;
+ ox.clearRect(0,0,W,H);drawOdour();drawRain();if(!S.skel||!lastF)return;
  const{F,sp}=lastF,P=dye(),n=F.pts.length;
  ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
  for(let i=0;i<n;i++){const j=F.parent[i];if(j>=0&&ok(sp[i],sp[j])){ox.moveTo(sp[j][0],sp[j][1]);ox.lineTo(sp[i][0],sp[i][1])}}
@@ -389,7 +424,9 @@ function loop(now){
   const sp=disp.concat(hem.map(h=>h.p)).map(proj),grp=F.group.concat(hem.map(()=>3));
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
   MODES[S.mode](sp,prevS,grp);
+  if(S.resK||S.resL||S.resW)layDN(sp,prevS);
   if(S.resK||S.resL)airStep(sp,prevS,S.resK,S.resL);else if(OD.length)OD=[];
+  if(S.resW)rain();else if(WD.length)WD=[];
   prevS=sp;lastF={F:{pts:disp,parent:F.parent},sp};zoomTo(sp[0]);
   frames++;if((infoT-=raw)<0){infoT=.25;info(F)}
  }
@@ -442,7 +479,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
- $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'');
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
@@ -491,7 +528,7 @@ addEventListener('keydown',e=>{
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
  else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
- else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}
+ else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}
 });
 
 /* Mouse wheel over the picture zooms too. */
