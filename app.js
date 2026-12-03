@@ -15,7 +15,7 @@ const TAU=Math.PI*2;
 let dyeK=null;const DYES=['undyed','madder','onion','weld','walnut','cochineal','lichen','logwood','indigo','oakgall'],dye=()=>PAL[dyeK||S.pal].c;
 const msg=t=>{const el=$('#cpBvhStatus');if(el)el.textContent=t;const w=$('#diagWarning');if(w){w.textContent=t;w.classList.toggle('hidden',!/Could not/.test(t))}};
 
-function clearArt(){ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);parts=[];}
+function clearArt(){ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);parts=[];if(DN)DN.fill(0);OD=[];}
 /* ---------- stage profiles (as Spot): desktop fits the window; phone and igloo are fixed sizes ---------- */
 const Q=new URLSearchParams(location.search);
 const TOUCH=matchMedia('(pointer: coarse)').matches;
@@ -212,7 +212,7 @@ const ok=(a,b)=>Math.abs(a[0]-b[0])<W*.4&&Math.abs(a[1]-b[1])<H*.4;
 
 /* ---------- interpretations ---------- */
 let parts=[];
-function feltMode(sp,pp,grp,sc=1){
+function feltMode(sp,pp,grp,sc=1,rec=false){
  if(pp)for(let i=0;i<sp.length;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;
   const vx=b[0]-a[0],vy=b[1]-a[1];let n=Math.min(8,Math.hypot(vx,vy)/dpr*S.dens*.5+.04);
   while(n>0){if(n<1&&Math.random()>n)break;n--;parts.push({x:b[0],y:b[1],a:Math.atan2(vy,vx)+(Math.random()-.5)*2,l:40+Math.random()*90,g:grp[i]})}}
@@ -220,7 +220,7 @@ function feltMode(sp,pp,grp,sc=1){
  const P=dye(),paths=[0,1,2,3].map(()=>new Path2D()),st=1.6*dpr*sc;
  for(const p of parts){const x0=p.x,y0=p.y;p.a+=(Math.random()-.5)*.9;p.x+=Math.cos(p.a)*st;p.y+=Math.sin(p.a)*st;p.l--;
   if(p.x<0||p.x>=W){if(S.proj==='wrap'){p.x=(p.x+W)%W}else p.l=0;continue}
-  paths[p.g].moveTo(x0,y0);paths[p.g].lineTo(p.x,p.y)}
+  paths[p.g].moveTo(x0,y0);paths[p.g].lineTo(p.x,p.y);if(rec&&DN)DN[cellAt(p.x,p.y)]+=.03}
  parts=parts.filter(p=>p.l>0);
  ax.lineWidth=.6*dpr;ax.globalAlpha=.2;paths.forEach((pa,g)=>{ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1;
 }
@@ -247,7 +247,7 @@ function field(sp,pp){
  ax.lineWidth=.8*dpr;paths.forEach((pa,g)=>{ax.globalAlpha=g===3?.05:.25;ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1;
 }
 /* ---------- felting stages ---------- */
-const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.']};
+const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],keratin:['Keratin','Free mode: odour drifts through the room; the fibre the body lays down draws it in and locks it, so the denser the felt, the cleaner the air.']};
 const PROC=['card','lay','wet','rub','full'];
 const hexA=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
 function card(sp,pp,grp){
@@ -298,12 +298,42 @@ function fibres(sp,pp,grp){
   ax.stroke()}
  ax.globalAlpha=1;
 }
-const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field};
+/* Keratin: odour drifts through the room; wool's keratin binds it. The fibre the
+   body lays down (as in Felt) pulls odour in and locks it into the piece, so the
+   denser the felt, the cleaner the air. Another form of resistance. */
+let DN=null,OD=[],odT=0,odN=0;
+const cellAt=(x,y)=>Math.min(rows-1,Math.max(0,y/cell|0))*cols+Math.min(cols-1,Math.max(0,x/cell|0));
+const odSpawn=()=>({x:Math.random()*W,y:Math.random()*H,vx:0,vy:0});
+function keratin(sp,pp,grp){
+ if(!DN||DN.length!==cols*rows)DN=new Float32Array(cols*rows);
+ feltMode(sp,pp,grp,1,true);
+ if(!S.keep)for(let i=0;i<DN.length;i++)DN[i]*=.998;
+ odN=300+Math.round(S.dens*1200);
+ if(!OD.length)for(let i=0;i<odN;i++)OD.push(odSpawn());
+ if(OD.length<odN&&++odT%4===0)OD.push(odSpawn());
+ const lock=new Path2D(),r=1.3*dpr,D=k=>DN[k]||0;
+ for(const o of OD){
+  const c=cellAt(o.x,o.y),gx=D(c+1)-D(c-1),gy=D(c+cols)-D(c-cols);
+  o.vx=o.vx*.94+(Math.random()-.5)*.35+gx*.6;o.vy=o.vy*.94+(Math.random()-.5)*.35+gy*.6-.01;
+  o.x+=o.vx*dpr;o.y+=o.vy*dpr;
+  if(o.x<0||o.x>=W){if(S.proj==='wrap')o.x=(o.x+W)%W;else{o.vx*=-1;o.x=Math.min(W-1,Math.max(0,o.x))}}
+  if(o.y<0||o.y>=H){o.vy*=-1;o.y=Math.min(H-1,Math.max(0,o.y))}
+  if(Math.random()<Math.min(.5,D(c)*.06)){o.dead=true;lock.rect(o.x-r/2,o.y-r/2,r,r)}
+ }
+ OD=OD.filter(o=>!o.dead);
+ ax.globalAlpha=.9;ax.fillStyle=dye()[1];ax.fill(lock);ax.globalAlpha=1;
+}
+function drawOdour(){
+ if(S.mode!=='keratin'||!OD.length)return;
+ ox.globalAlpha=.55;ox.fillStyle='#b5c27a';const r=1.6*dpr;
+ for(const o of OD)ox.fillRect(o.x-r/2,o.y-r/2,r,r);ox.globalAlpha=1;
+}
+const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,keratin};
 
 /* ---------- overlay ---------- */
 let lastF=null;
 function overlay(){
- ox.clearRect(0,0,W,H);if(!S.skel||!lastF)return;
+ ox.clearRect(0,0,W,H);drawOdour();if(!S.skel||!lastF)return;
  const{F,sp}=lastF,P=dye(),n=F.pts.length;
  ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
  for(let i=0;i<n;i++){const j=F.parent[i];if(j>=0&&ok(sp[i],sp[j])){ox.moveTo(sp[j][0],sp[j][1]);ox.lineTo(sp[i][0],sp[i][1])}}
@@ -382,6 +412,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.mode==='keratin'&&odN?` · air ${Math.round(100*(1-OD.length/odN))}% clean`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
@@ -422,7 +453,7 @@ if(PREVIEW){document.body.classList.add('preview-pan');let t0=performance.now();
 if(PROFILE_KEY!=='desktop')document.body.classList.add('stage-'+PROFILE_KEY);
 
 /* Keys: V camera, C controls, P pause, A process, X clear, K skeleton, F fullscreen, D info, 1–8 modes */
-const KEYMODES=['card','lay','wet','rub','full','fibres','felt','field'];
+const KEYMODES=['card','lay','wet','rub','full','fibres','felt','field','keratin'];
 addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='range'&&e.target.type!=='checkbox')return;
  if(document.documentElement.classList.contains('show-start'))return;
@@ -430,7 +461,7 @@ addEventListener('keydown',e=>{
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
  else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
- else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}
+ else if(/^[1-9]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}
 });
 
 /* Start */
