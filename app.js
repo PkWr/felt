@@ -392,7 +392,7 @@ function rain(){
    if(!w.dead&&w.st===1){const o=own.get(c);if(o&&!o.dead){o.vol+=w.vol;w.dead=1}else own.set(c,w)}
   }
   w.x+=w.vx*dpr;w.y+=w.vy*dpr;
-  if(w.st===1){w.tr.push(w.x,w.y);if(w.tr.length>24)w.tr.splice(0,2);trail.moveTo(px,py);trail.lineTo(w.x,w.y)}
+  if(w.st===1){w.tr.push(w.x,w.y);if(w.tr.length>10)w.tr.splice(0,2);trail.moveTo(px,py);trail.lineTo(w.x,w.y)}
   if(w.x<0||w.x>=W){if(S.proj==='wrap')w.x=(w.x+W)%W;else w.dead=1}
   if(w.y>H){if(w.st===1)sh++;w.dead=1}
  }
@@ -453,7 +453,7 @@ function drawRain(){
  ox.strokeStyle='#e6f2f7';ox.lineCap='round';ox.lineJoin='round';
  for(const w of WD){
   if(w.st===1){const t=w.tr;if(t.length>=4){ // a rivulet: its recent path, thicker with more water
-    ox.globalAlpha=.55;ox.lineWidth=Math.min(4,1+Math.sqrt(w.vol))*dpr;ox.beginPath();ox.moveTo(t[0],t[1]);for(let i=2;i<t.length;i+=2)ox.lineTo(t[i],t[i+1]);ox.stroke()}
+    ox.globalAlpha=.16;ox.lineWidth=Math.min(3,.8+Math.sqrt(w.vol)*.6)*dpr;ox.beginPath();ox.moveTo(t[0],t[1]);for(let i=2;i<t.length;i+=2)ox.lineTo(t[i],t[i+1]);ox.stroke()}
    const rr=r*Math.min(2.6,Math.sqrt(w.vol))*(w.hold?1.15:1);beads.moveTo(w.x+rr,w.y);beads.arc(w.x,w.y,rr,0,TAU)}
   else if(w.drip){const rr=r*Math.min(2.6,Math.sqrt(w.vol||1));beads.moveTo(w.x+rr,w.y);beads.arc(w.x,w.y,rr,0,TAU);streak.moveTo(w.x,w.y);streak.lineTo(w.x,w.y-w.vy*2*dpr)}
   else{streak.moveTo(w.x,w.y);streak.lineTo(w.x-w.vx*dpr,w.y-w.vy*1.6*dpr)}}
