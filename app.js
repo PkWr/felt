@@ -360,12 +360,12 @@ function dGrad(x,y){const h=.5*cell;return [dAt(x+h,y)-dAt(x-h,y),dAt(x,y+h)-dAt
 const RUNDIR=[0,-.3,.3,-.6,.6,-.9,.9,-1.2,1.2,-1.5,1.5,-1.85,1.85,-2.2,2.2];
 function rain(){
  if(!WT||WT.length!==cols*rows)WT=new Float32Array(cols*rows);
- const n=1+Math.round(S.dens*3);for(let i=0;i<n;i++)if(Math.random()<.6)WD.push({x:Math.random()*W,y:-5,vx:0,vy:2+Math.random()*2,st:0,vol:1,tr:[]});
- const soak=new Path2D(),trail=new Path2D(),bg=PAL[S.pal].bg,step=.5*cell,own=new Map();let sh=0,so=0;
+ const n=1+Math.round(S.dens*3);for(let i=0;i<n;i++)if(Math.random()<.6)WD.push({x:Math.random()*W,y:-5,vx:0,vy:2.6+Math.random()*.6,st:0,vol:1,tr:[]});
+ const soak=new Path2D(),bg=PAL[S.pal].bg,step=.5*cell,own=new Map();let sh=0,so=0;
  for(const w of WD){
   const c=cellAt(w.x,w.y),d=dAt(w.x,w.y),px=w.x,py=w.y;
   if(w.st!==1){ // in the air: gravity plus the air moved by the body
-   w.vx=w.vx*.92+FX[c]*.05;w.vy=Math.min(w.vy+.18,9);
+   w.vx=w.vx*.95+FX[c]*.03;w.vy+=(3.2-w.vy)*.04; // a steady, unhurried fall
    if(d>WET&&!w.drip){ // lands: it sticks where it hits, no bounce, no sideways skid
     const wet=WT[c]/10,dA=Math.max(d,dAt(w.x,w.y+cell),dAt(w.x,w.y+2*cell),dAt(w.x,w.y+3*cell));
     if(Math.random()<Math.min(.95,dA/1.2)*Math.max(0,1-wet)){w.st=1;w.vx=0;w.vy=.3}
@@ -374,16 +374,16 @@ function rain(){
   }else{
    // On the felt. Surface tension keeps water on the wool: it goes the most downhill way that
    // stays on felt, carrying on round an edge (sideways, then back under) rather than leaving it.
-   const sp=Math.min(2.6,.6+Math.sqrt(w.vol)*.6),vm=Math.hypot(w.vx,w.vy)||1;let best=null,bs=-9;
+   const sp=1.1,vm=Math.hypot(w.vx,w.vy)||1;let best=null,bs=-9;
    for(const a of RUNDIR){const dx=Math.sin(a),dy=Math.cos(a),q=dAt(w.x+dx*step,w.y+dy*step);
     if(q<WET)continue;const sc=dy*1.5+(dx*w.vx+dy*w.vy)/vm*.7+Math.min(q,4)*.05;if(sc>bs){bs=sc;best=[dx,dy]}}
    if(d<WET){ // slipped onto the fuzzy fringe: wicked back towards the wool, never flung off
     const g=dGrad(w.x,w.y),gm=Math.hypot(g[0],g[1]);
-    if(gm>1e-3){w.vx=g[0]/gm*.8;w.vy=g[1]/gm*.8+.1}else{w.st=0;w.drip=1;w.vx=0;w.vy=.3;sh++;w.tr=[]}}
-   else if(best&&best[1]>-.35&&!(w.hold>0&&best[1]<.2)){w.vx=w.vx*.6+best[0]*sp*.4;w.vy=w.vy*.6+best[1]*sp*.4;w.hold=0}
+    if(gm>1e-3){w.vx=w.vx*.85+g[0]/gm*.15;w.vy=w.vy*.85+(g[1]/gm+.1)*.15}else{w.st=0;w.drip=1;w.vx=0;w.vy=.3;sh++;w.tr=[]}}
+   else if(best&&best[1]>-.35&&!(w.hold>0&&best[1]<.2)){w.vx=w.vx*.88+best[0]*sp*.12;w.vy=w.vy*.88+best[1]*sp*.12;w.hold=0}
    else{ // the lowest point it can reach: it hangs there as a pendant drop, wicking into the
          // wool and growing as other water joins it. Only a heavy drop breaks free and falls.
-    w.vx*=.4;w.vy*=.4;w.hold=(w.hold||0)+1;
+    w.vx*=.9;w.vy*=.9;w.hold=(w.hold||0)+1;
     if(w.vol>3.2||(w.vol>1.8&&w.hold>400)){w.st=0;w.drip=1;w.vx=0;w.vy=.3;sh++;w.tr=[]}}
    // the wool drinks: a lot where it is thin, a little where it is thick, more once it is wet
    const take=(.01*Math.max(0,1.6-d)+.0015+WT[c]*.0015)*(w.hold?1.6:1);w.vol-=take;WT[c]+=take;
@@ -392,7 +392,7 @@ function rain(){
    if(!w.dead&&w.st===1){const o=own.get(c);if(o&&!o.dead){o.vol+=w.vol;w.dead=1}else own.set(c,w)}
   }
   w.x+=w.vx*dpr;w.y+=w.vy*dpr;
-  if(w.st===1){w.tr.push(w.x,w.y);if(w.tr.length>10)w.tr.splice(0,2);trail.moveTo(px,py);trail.lineTo(w.x,w.y)}
+  
   if(w.x<0||w.x>=W){if(S.proj==='wrap')w.x=(w.x+W)%W;else w.dead=1}
   if(w.y>H){if(w.st===1)sh++;w.dead=1}
  }
@@ -400,7 +400,7 @@ function rain(){
  WD=WD.filter(w=>!w.dead);if(WD.length>3000)WD.splice(0,WD.length-3000);
  for(let i=0;i<WT.length;i++)WT[i]*=.999;
  ax.globalAlpha=.12;ax.fillStyle=bg;ax.fill(soak);
- ax.globalAlpha=.02;ax.strokeStyle=bg;ax.lineWidth=2*dpr;ax.lineCap='round';ax.stroke(trail);ax.lineCap='butt';ax.globalAlpha=1; // runs leave a damp line
+ ax.globalAlpha=1;
 }
 /* Sound: threads make noise as they are laid down (brushed noise and plucked
    tones from moving joints, Web Audio, no files). As the felt builds, the sound
@@ -447,17 +447,18 @@ function sound(sp,pp){
  for(let i=0;i<sp.length&&sndBudget>=1;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;const v=Math.hypot(b[0]-a[0],b[1]-a[1])/dpr;
   if(v>.5&&Math.random()<v*.035*(.4+S.dens)){sndBudget--;voice(b[0],b[1],v,DN[cellAt(b[0],b[1])]||0)}}
 }
+// Water is drawn as plain beads: a soft, translucent glow, no trails or marks of direction.
+let BEAD=null;
+function beadSprite(){const c=document.createElement('canvas'),R=32;c.width=c.height=R*2;const g=c.getContext('2d'),rg=g.createRadialGradient(R,R,0,R,R,R);
+ rg.addColorStop(0,'rgba(240,248,252,.95)');rg.addColorStop(.28,'rgba(214,232,242,.55)');rg.addColorStop(.6,'rgba(190,214,230,.14)');rg.addColorStop(1,'rgba(190,214,230,0)');
+ g.fillStyle=rg;g.fillRect(0,0,R*2,R*2);return c}
 function drawRain(){
  if(!S.resW||!WD.length)return;
- const streak=new Path2D(),beads=new Path2D(),r=1.4*dpr;
- ox.strokeStyle='#e6f2f7';ox.lineCap='round';ox.lineJoin='round';
+ if(!BEAD)BEAD=beadSprite();
  for(const w of WD){
-  if(w.st===1){const t=w.tr;if(t.length>=4){ // a rivulet: its recent path, thicker with more water
-    ox.globalAlpha=.16;ox.lineWidth=Math.min(3,.8+Math.sqrt(w.vol)*.6)*dpr;ox.beginPath();ox.moveTo(t[0],t[1]);for(let i=2;i<t.length;i+=2)ox.lineTo(t[i],t[i+1]);ox.stroke()}
-   const rr=r*Math.min(2.6,Math.sqrt(w.vol))*(w.hold?1.15:1);beads.moveTo(w.x+rr,w.y);beads.arc(w.x,w.y,rr,0,TAU)}
-  else if(w.drip){const rr=r*Math.min(2.6,Math.sqrt(w.vol||1));beads.moveTo(w.x+rr,w.y);beads.arc(w.x,w.y,rr,0,TAU);streak.moveTo(w.x,w.y);streak.lineTo(w.x,w.y-w.vy*2*dpr)}
-  else{streak.moveTo(w.x,w.y);streak.lineTo(w.x-w.vx*dpr,w.y-w.vy*1.6*dpr)}}
- ox.lineCap='butt';ox.globalAlpha=.45;ox.strokeStyle='#cfe1ea';ox.lineWidth=.9*dpr;ox.stroke(streak);ox.globalAlpha=.85;ox.fillStyle='#e6f2f7';ox.fill(beads);ox.globalAlpha=1;
+  const big=Math.min(2.4,Math.sqrt(w.vol||1)),r=(w.st===1?3.4:2.6)*dpr*big;
+  ox.globalAlpha=w.st===1?.7:.45;ox.drawImage(BEAD,w.x-r,w.y-r,r*2,r*2)}
+ ox.globalAlpha=1;
 }
 function drawOdour(){
  if(!(S.resK||S.resL)||!OD.length)return;
