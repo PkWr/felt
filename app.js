@@ -535,6 +535,13 @@ function audioOn(){
 }
 function audioOff(){if(AC)AC.suspend()}
 const PENTA=[0,2,4,7,9];
+const PLK=new Map();
+function pluckBuf(note,lvl){const key=note+':'+lvl;if(PLK.has(key))return PLK.get(key);
+ const sr=AC.sampleRate,f=Math.min(1200,98*2**(note/12)),N=Math.max(2,Math.round(sr/f)),dur=.4+lvl*1.1,L=Math.round(sr*dur),b=AC.createBuffer(1,L,sr),o=b.getChannelData(0);
+ const ring=new Float32Array(N);for(let i=0;i<N;i++)ring[i]=Math.random()*2-1;
+ const keep=.985+lvl*.004,bright=.5-lvl*.05; // thick felt (lvl 0) damps fast and dull; open air rings longer
+ let j=0,prev=0;for(let i=0;i<L;i++){const cur=ring[j],nx=ring[(j+1)%N],v=(cur*(1-bright)+nx*bright)*keep;ring[j]=v;o[i]=cur*.5*Math.min(1,(L-i)/(sr*.05));j=(j+1)%N}
+ PLK.set(key,b);return b}
 function voice(x,y,v,d){
  // sustain follows the felt under the thread: open or thin felt lets it ring on, thick felt stops it short
  const sat=Math.min(1,d/14*S.sndMuf),open=Math.pow(1-sat,1.4)*S.sndSus,t=AC.currentTime,dur=.06+(.12+.9*open)*(.5+Math.random()*.5),pd=.25+2.8*open*(.7+Math.random()*.3),muf=300+8700*Math.pow(1-sat,1.6); // local felt dulls a thread only once it is thick
@@ -549,12 +556,9 @@ function voice(x,y,v,d){
   const body=AC.createBiquadFilter();body.type='lowpass';body.frequency.value=Math.min(muf,2200+f*3);body.Q.value=.7;body.connect(lp);
   for(const det of [-4,4]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=det+(Math.random()-.5)*4;vg.connect(o.frequency);o.connect(body);o.start(t);o.stop(t+atk+rel*1.4+.3)}
   vib.start(t);vib.stop(t+atk+rel*1.4+.3);return}
- if(S.inst==='plucked'){ // plucked string (Karplus-Strong): a burst of noise rings round a short delay; denser felt damps it sooner
-  const f=Math.min(330,98*2**(note/12)),dl=AC.createDelay(.05),fb=AC.createGain(),damp=AC.createBiquadFilter(),ex=AC.createBufferSource(),eg=AC.createGain();
-  dl.delayTime.value=1/f;damp.type='lowpass';damp.frequency.value=2500+3000*open;fb.gain.value=Math.min(.995,.9+.09*Math.min(1,open));
-  ex.buffer=AU.noise;eg.gain.setValueAtTime(amp*1.2,t);eg.gain.linearRampToValueAtTime(0,t+.012);ex.connect(eg);eg.connect(dl);dl.connect(damp);damp.connect(fb);fb.connect(dl);damp.connect(lp);
-  g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(1,t);g.gain.setTargetAtTime(0,t+pd*.6,pd/3);ex.start(t,Math.random()*.5,.02);
-  setTimeout(()=>{try{fb.disconnect();dl.disconnect();damp.disconnect()}catch(e){}},(pd*2+.5)*1000);return}
+ if(S.inst==='plucked'){ // plucked string (Karplus-Strong), rendered once per note and damping into a buffer: no live feedback loop to run away
+  const lvl=Math.max(0,Math.min(3,Math.round(Math.min(1,open)*3))),buf=pluckBuf(note,lvl),src=AC.createBufferSource();src.buffer=buf;
+  g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(amp*1.4,t);src.connect(lp);src.start(t);return}
  const src=AC.createBufferSource(),bp=AC.createBiquadFilter();src.buffer=AU.noise;src.loop=true;src.playbackRate.value=.6+Math.random()*.8;
  bp.type='bandpass';bp.frequency.value=600+(1-y/H)*4200;bp.Q.value=.8+Math.random()*2.5;
  src.connect(bp);bp.connect(lp);src.start(t,Math.random()*.5,dur+.05);
