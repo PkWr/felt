@@ -470,11 +470,16 @@ function rain(){
 /* Moths: clothes moths live on wool. Adults flutter about, drawn to the thickest felt, and lay eggs
    there; the larvae eat, leaving holes and thinning the felt, then become moths and breed again.
    Breeding sets how fast the colony grows; Amount sets how many there can be. */
-let MO=[],moStat=[0,0];
+let MO=[],moStat=[0,0],LAY=[],ED=null,layT=0;
+// The felt is built in layers (each dye, or every 20 s). A copy of the piece is kept as each new layer
+// begins, so a larva eats the top layer first and then down through the older ones to the ground.
+function snapLayer(){if(!S.moth)return;const k=Math.min(1,2400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
+ c.getContext('2d').drawImage(art,0,0,c.width,c.height);LAY.push(c);if(LAY.length>5)LAY.shift();layT=0}
 function moths(){
  const cap=Math.round(4+S.mothAmt*220),D=(x,y)=>dAt(x,y),bg=PAL[S.pal].bg;
  if(!MO.length)for(let i=0;i<Math.round(2+S.mothAmt*8);i++)MO.push({x:Math.random()*W,y:Math.random()*H*.8,vx:0,vy:0,ad:1,age:Math.random()*300,ph:Math.random()*TAU,food:0});
- const eat=new Path2D(),born=[];let na=0,nl=0;
+ if(!ED||ED.length!==cols*rows)ED=new Float32Array(cols*rows);if((layT+=1/60)>20||!LAY.length)snapLayer();
+ const bites=[0,1,2,3,4,5].map(()=>new Path2D()),nb=[0,0,0,0,0,0],born=[];let na=0,nl=0;
  for(const m of MO){m.age++;
   if(m.ad){na++; // adult: flutters, wafted by the air, drawn up the felt's gradient
    const h=8*dpr,gx=D(m.x+h,m.y)-D(m.x-h,m.y),gy=D(m.x,m.y+h)-D(m.x,m.y-h),c=cellAt(m.x,m.y);
@@ -487,14 +492,17 @@ function moths(){
    const d=D(m.x,m.y);m.a+=(Math.random()-.5)*.6;
    const ahead=D(m.x+Math.cos(m.a)*6*dpr,m.y+Math.sin(m.a)*6*dpr);if(ahead<d*.7)m.a+=Math.PI*(.5+Math.random()*.5);
    m.x+=Math.cos(m.a)*.25*dpr;m.y+=Math.sin(m.a)*.25*dpr;
-   if(d>.15){const r=(1.4+Math.random()*1.6)*dpr;eat.moveTo(m.x+r,m.y);eat.arc(m.x,m.y,r,0,TAU);const c=cellAt(m.x,m.y);DN[c]=Math.max(0,DN[c]-.03);m.food+=.01}
+   if(d>.15){const r=(1.4+Math.random()*1.6)*dpr,c=cellAt(m.x,m.y);ED[c]+=.012;const lv=Math.min(LAY.length,Math.floor(ED[c]/2.5)),q=bites[Math.min(5,lv)];nb[Math.min(5,lv)]++;q.moveTo(m.x+r,m.y);q.arc(m.x,m.y,r,0,TAU);DN[c]=Math.max(0,DN[c]-.03);m.food+=.01}
    else if(m.age>500)m.dead=1; // starved
    if(m.food>3){m.ad=1;m.age=0;m.vy=-1}}
   if(m.x<-20||m.x>W+20||m.y<-20||m.y>H+20){if(S.proj==='wrap'&&m.y>=0&&m.y<=H)m.x=(m.x+W)%W;else m.dead=1}}
  MO=MO.filter(m=>!m.dead).concat(born);
  if(!MO.length&&S.mothBreed>0)MO.push({x:Math.random()<.5?-10:W+10,y:Math.random()*H*.6,vx:0,vy:0,ad:1,age:0,ph:0,food:0}); // a new moth finds its way in
  moStat=[na,nl];
- ax.globalAlpha=.22;ax.fillStyle=bg;ax.fill(eat);ax.globalAlpha=1;
+ // each bite shows the layer below the one already eaten there; past the oldest, the ground
+ for(let lv=0;lv<bites.length;lv++){if(!nb[lv])continue;const src=LAY[LAY.length-1-lv];ax.save();ax.clip(bites[lv]);ax.globalAlpha=.5;
+  if(src)ax.drawImage(src,0,0,W,H);else{ax.fillStyle=bg;ax.fillRect(0,0,W,H)}ax.restore()}
+ ax.globalAlpha=1;
 }
 function drawMoths(){
  if(!S.moth||!MO.length)return;const wings=new Path2D(),grubs=new Path2D();
@@ -784,7 +792,7 @@ function loop(now){
  const raw=Math.min(.05,(now-last)/1000);last=now;
  if(!S.paused){
   const dt=raw*S.speed;T+=dt;
-  if(S.cycle&&(cyT+=dt)>(S.cycleRand?cyLen:S.cycleSec)){cyT=0;cyLen=3+Math.random()*Math.max(1,S.cycleSec*2-3);dyeK=DYES[(DYES.indexOf(dyeK||S.pal)+1)%DYES.length]} // random: each dye lasts anywhere from 3 s to twice the set time
+  if(S.cycle&&(cyT+=dt)>(S.cycleRand?cyLen:S.cycleSec)){cyT=0;snapLayer();cyLen=3+Math.random()*Math.max(1,S.cycleSec*2-3);dyeK=DYES[(DYES.indexOf(dyeK||S.pal)+1)%DYES.length]} // random: each dye lasts anywhere from 3 s to twice the set time
   if(S.auto&&(stT+=dt)>S.stageSec){stT=0;const i=PROC.indexOf(S.mode);if(i===PROC.length-1&&!S.keep)clearArt();setMode(PROC[(i+1)%PROC.length])}
   if(S.wander>0)yOff+=dt*S.wander*H*.06*(Math.sin(T*.11+.7)+.7*Math.sin(T*.29+2.1)+.4*Math.sin(T*.67+4.3)); // slow, wandering, either way
   const F=getFrame(dt);
@@ -799,7 +807,7 @@ function loop(now){
   if(S.resK||S.resL)airStep(sp,prevS,S.resK,S.resL);else if(OD.length)OD=[];
   if(S.flk)flock(sp,prevS);else if(FL.length){FL=[];flL=null}
   if(S.resW)rain();else if(WD.length)WD=[];
-  if(S.moth)moths();else if(MO.length)MO=[];
+  if(S.moth)moths();else if(MO.length){MO=[];LAY=[];ED=null}
   if(S.robe)robe(sp,grp);else if(RB.V)robeOff();
   prevS=sp;lastF={F:{pts:disp,parent:F.parent},sp};zoomTo(sp[0]);
   frames++;if((infoT-=raw)<0){infoT=.25;info(F)}
@@ -820,7 +828,7 @@ const AFTER={
  palette(){dyeK=null;stage.style.background=PAL[S.pal].bg;clearArt()},
  cycle(){cyT=0;if(!S.cycle)dyeK=null},
  source(){if(S.src==='camera'){if(!CAM.on)startCamera();return}if(CAM.on)stopCamera();if(S.src==='bvh'&&!B){msg('Load a BVH file first. Showing the performer until then.');setSrc('perform')}else if(S.src==='live'&&!live){msg('No live feed yet: a relay has to call felt.push(). Showing the performer until then.');setSrc('perform')}else setSrc(S.src)},
- clear(){clearArt();prevS=null;fp=[];FL=[];NF=[];CO=null;VI=null;shT=0},
+ clear(){clearArt();prevS=null;fp=[];FL=[];LAY=[];ED=null;NF=[];CO=null;VI=null;shT=0},
  sound(){S.resS?audioOn():audioOff()},
  campv(){camPreview()}
 };
