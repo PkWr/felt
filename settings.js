@@ -34,8 +34,11 @@
 
     { id: "ctrlFlock", type: "chip", label: "G Flock", default: false, param: "flk", help: "Loose fibres herd round the body on top of any stage or mode; they scatter from gestures, follow the lead hand, then settle and mat into the felt. Same as G." },
     { id: "ctrlMoth", type: "chip", label: "M Moths", default: false, param: "moth", help: "Clothes moths: adults are drawn to the thickest felt and lay eggs; the larvae eat holes in it, then become moths and breed. Same as M." },
-    { id: "ctrlMothBreed", type: "range", label: "Moth breeding", min: 0, max: 100, step: 1, default: 40, int: true, format: "percent", param: "mothBreed", help: "How fast the moths reproduce." },
-    { id: "ctrlMothAmt", type: "range", label: "Moth amount", min: 0, max: 100, step: 1, default: 30, int: true, format: "percent", param: "mothAmt", help: "How many moths and larvae there can be at once." },
+    { id: "ctrlMothBreed", showIf: "ctrlMoth", type: "range", label: "Moth breeding", min: 0, max: 100, step: 1, default: 40, int: true, format: "percent", param: "mothBreed", help: "How fast the moths reproduce." },
+    { id: "ctrlMothAmt", showIf: "ctrlMoth", type: "range", label: "Moth amount", min: 0, max: 100, step: 1, default: 30, int: true, format: "percent", param: "mothAmt", help: "How many moths and larvae there can be at once." },
+    { id: "ctrlCarve", type: "chip", label: "Carve back", default: false, param: "carve", help: "Once the canvas is felted past the threshold, the moving body and the robe's hem take the felt away again, back to the ground, until it falls 8 points below or 20 seconds pass." },
+    { id: "ctrlCarveAt", showIf: "ctrlCarve", type: "range", label: "Carve above", min: 10, max: 100, step: 1, default: 70, int: true, format: "percent", param: "carveAt", help: "How much of the canvas must be felted before carving starts." },
+    { id: "ctrlCarveRand", showIf: "ctrlCarve", type: "switch", label: "Random threshold", default: false, param: "carveRand", help: "Each time, carving starts at a new random level between 30% and 95%." },
     { id: "ctrlResS", type: "chip", label: "S Sound", default: false, param: "resS", after: "sound", help: "Threads make sound as they are laid; the denser the felt, the more muffled. Same as S." },
 
     // Colour
@@ -60,13 +63,13 @@
     { id: "ctrlCamPv", type: "switch", label: "Show camera picture", default: true, param: "campv", after: "campv",
       help: "A small mirrored picture in the corner, so you can see what the tracking sees." },
     { id: "ctrlRobe", type: "chip", label: "R Robe", default: false, param: "robe", help: "A faceted felt robe that follows the body and acts as a lens on the felt behind it, as Spot's 3D forms do. Same as R." },
-    { id: "ctrlRobeLens", type: "range", label: "Lens ↔ Liquid", min: 0, max: 100, step: 1, default: 30, int: true, format: "percent", param: "robeLens", help: "Lens: each facet magnifies the felt behind it. Liquid: facets bend the light along their slope instead." },
-    { id: "ctrlRobeFacets", type: "range", label: "Facets across", min: 3, max: 24, step: 1, default: 8, int: true, format: "int", param: "robeFacets" },
-    { id: "ctrlRobeFacet", type: "range", label: "Facet tilt", min: 0, max: 100, step: 1, default: 45, int: true, format: "percent", param: "robeFacet", help: "How far neighbouring facets point different ways." },
-    { id: "ctrlRobeFull", type: "range", label: "Fullness", min: 0, max: 100, step: 1, default: 40, int: true, format: "percent", param: "robeFull", help: "How much cloth stands off the body and flares towards the hem." },
-    { id: "ctrlRobeRim", type: "range", label: "Rim light", min: 0, max: 100, step: 1, default: 55, int: true, format: "percent", param: "robeRim" },
-    { id: "ctrlRobeAlpha", type: "range", label: "Opacity", min: 0, max: 100, step: 1, default: 90, int: true, format: "percent", param: "robeAlpha" },
-    { id: "ctrlRobeFringe", type: "switch", label: "Colour fringe", default: false, param: "robeFringe", help: "Split red, green and blue slightly, as glass does." },
+    { id: "ctrlRobeLens", showIf: "ctrlRobe", type: "range", label: "Lens ↔ Liquid", min: 0, max: 100, step: 1, default: 30, int: true, format: "percent", param: "robeLens", help: "Lens: each facet magnifies the felt behind it. Liquid: facets bend the light along their slope instead." },
+    { id: "ctrlRobeFacets", showIf: "ctrlRobe", type: "range", label: "Facets across", min: 3, max: 24, step: 1, default: 8, int: true, format: "int", param: "robeFacets" },
+    { id: "ctrlRobeFacet", showIf: "ctrlRobe", type: "range", label: "Facet tilt", min: 0, max: 100, step: 1, default: 45, int: true, format: "percent", param: "robeFacet", help: "How far neighbouring facets point different ways." },
+    { id: "ctrlRobeFull", showIf: "ctrlRobe", type: "range", label: "Fullness", min: 0, max: 100, step: 1, default: 40, int: true, format: "percent", param: "robeFull", help: "How much cloth stands off the body and flares towards the hem." },
+    { id: "ctrlRobeRim", showIf: "ctrlRobe", type: "range", label: "Rim light", min: 0, max: 100, step: 1, default: 55, int: true, format: "percent", param: "robeRim" },
+    { id: "ctrlRobeAlpha", showIf: "ctrlRobe", type: "range", label: "Opacity", min: 0, max: 100, step: 1, default: 90, int: true, format: "percent", param: "robeAlpha" },
+    { id: "ctrlRobeFringe", showIf: "ctrlRobe", type: "switch", label: "Colour fringe", default: false, param: "robeFringe", help: "Split red, green and blue slightly, as glass does." },
     { id: "ctrlWander", type: "range", label: "Height wander", min: 0, max: 100, step: 1, default: 40, int: true, format: "percent", param: "wander", help: "The figure drifts slowly up and down at random, wrapping from the bottom edge to the top, so the felt does not build in the same bands. 0% keeps it still." },
     { id: "ctrlDrag", type: "range", label: "Robe drag", min: 0, max: 100, step: 1, default: 60, int: true, format: "percent", param: "drag",
       help: "Stands in for the felted robe: holds back hands, feet and the hem." },
@@ -105,6 +108,7 @@
       { section: "Explore", items: [{ widget: "explore" }, { note: "Exploratory readings of wool and felting. E steps through them." }] },
       { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlResW", "ctrlMoth"] }, "ctrlMothBreed", "ctrlMothAmt",
         { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. Shed: rain clings to dense felt and runs downhill along it, wrapping round edges and under, gathering into rivulets and hanging drops; only heavy drops fall from the lowest points; thin or already wet felt soaks it in and darkens. The Info panel (D) shows the % of the start still in the air." }] },
+      { section: "Carve", items: [{ chips: ["ctrlCarve"] }, "ctrlCarveAt", "ctrlCarveRand", { note: "When the piece gets too full, movement takes it back. Info (D) shows how felted the canvas is." }] },
       { section: "Process", items: ["ctrlAuto", "ctrlStageSec", "ctrlKeep", "ctrlFade", "ctrlDens"] },
     ] },
     { tab: "sound", label: "Sound", icon: "graphic_eq", blocks: [
@@ -269,7 +273,7 @@
   }
 
   function itemHtml(item, opts) {
-    if (typeof item === "string") return settingHtml(item);
+    if (typeof item === "string") return byId[item] && byId[item].showIf ? `<div data-show-if="${byId[item].showIf}">${settingHtml(item)}</div>` : settingHtml(item);
     if (item.note) return `<p class="cp-note">${esc(item.note)}</p>`;
     if (item.dual) {
       const [a, b] = item.dual.map((id) => byId[id]);

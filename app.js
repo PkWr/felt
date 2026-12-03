@@ -512,6 +512,24 @@ function drawMoths(){
   else{grubs.moveTo(m.x,m.y);grubs.ellipse(m.x,m.y,1.3*dpr,.8*dpr,m.a,0,TAU)}}
  ox.globalAlpha=.5;ox.fillStyle='#d9cfb8';ox.fill(wings);ox.globalAlpha=.7;ox.fillStyle='#efe6d2';ox.fill(grubs);ox.globalAlpha=1;
 }
+/* Carve: once the canvas is felted past a set share, the moving body (joints and the robe's hem) starts to
+   take the felt away again, back to the ground, until it falls well below the threshold (15 points under). With
+   Random on, a new threshold is drawn each time, between 30% and 95%. */
+let cvOn=false,cvAt=null,cvF=0,cvCov=0,cvT=0;
+function carve(sp,pp){
+ if(cvAt==null)cvAt=S.carveRand?.3+Math.random()*.65:S.carveAt;if(!S.carveRand)cvAt=S.carveAt;
+ if(++cvF%15===0&&DN){let m=0;for(let i=0;i<DN.length;i++)m+=Math.min(1,DN[i]/3);cvCov=m/DN.length;
+  if(!cvOn&&cvCov>cvAt){cvOn=true;cvT=0}else if(cvOn&&(cvCov<cvAt-.08||(cvT+=15)>60*20)){cvOn=false;if(S.carveRand)cvAt=.3+Math.random()*.65}}
+ if(!cvOn||!pp)return;const bg=PAL[S.pal].bg;
+ for(let i=0;i<sp.length;i++){const a=pp[i],b=sp[i];if(!a||!ok(a,b))continue;const v=Math.hypot(b[0]-a[0],b[1]-a[1])/dpr;if(v<.4)continue;
+  const r=Math.min(80,16+v*3)*dpr,g=ax.createRadialGradient(b[0],b[1],0,b[0],b[1],r);g.addColorStop(0,hexA(bg,.45));g.addColorStop(.7,hexA(bg,.18));g.addColorStop(1,hexA(bg,0));
+  ax.fillStyle=g;ax.fillRect(b[0]-r,b[1]-r,2*r,2*r);
+  const c0=Math.floor((b[0]-r)/cell),c1=Math.floor((b[0]+r)/cell),r0=Math.floor((b[1]-r)/cell),r1=Math.floor((b[1]+r)/cell);
+  for(let y=Math.max(0,r0);y<=Math.min(rows-1,r1);y++)for(let x=Math.max(0,c0);x<=Math.min(cols-1,c1);x++)DN[y*cols+x]*=.9}
+ // the robe's facets carve too, where its lower edge sweeps
+ if(S.robe&&RB.V&&RB.vel){const C=RB.C,R=RB.R;for(let c=0;c<=C;c++){const i=R*(C+1)+c,v=RB.V[i],w=RB.vel[i],s=Math.hypot(w[0],w[1])/dpr;if(s<.4)continue;
+  const r=Math.min(40,8+s*3)*dpr,g=ax.createRadialGradient(v[0],v[1],0,v[0],v[1],r);g.addColorStop(0,hexA(bg,.25));g.addColorStop(1,hexA(bg,0));ax.fillStyle=g;ax.fillRect(v[0]-r,v[1]-r,2*r,2*r)}}
+}
 /* Sound: threads make noise as they are laid down (brushed noise and plucked
    tones from moving joints, Web Audio, no files). As the felt builds, the sound
    muffles: each voice is filtered and quietened by the density where it is laid,
@@ -823,8 +841,9 @@ function loop(now){
   updHem(disp[F.root],F.heading);
   const sp=disp.concat(hem.map(h=>h.p)).map(proj),grp=F.group.concat(hem.map(()=>3));
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
-  MP=F.parent;MODES[S.mode](sp,prevS,grp);
-  if(S.resK||S.resL||S.resW||S.resS||S.moth)layDN(sp,prevS);
+  MP=F.parent;if(!(S.carve&&cvOn))MODES[S.mode](sp,prevS,grp); // while carving, the body only takes away
+  if((S.resK||S.resL||S.resW||S.resS||S.moth||S.carve)&&!(S.carve&&cvOn))layDN(sp,prevS);
+  if(S.carve)carve(sp,prevS);else{cvOn=false;cvAt=null}
   if(S.resS)sound(sp,prevS);
   if(S.resK||S.resL)airStep(sp,prevS,S.resK,S.resL);else if(OD.length)OD=[];
   if(S.flk)flock(sp,prevS);else if(FL.length){FL=[];flL=null}
@@ -841,7 +860,7 @@ function loop(now){
 /* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
-const SCALE={wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
+const SCALE={carveAt:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
 function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
@@ -884,7 +903,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
- $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.moth?` · moths ${moStat[0]}, larvae ${moStat[1]}`:'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz, canvas ${Math.round(100*sndM)}% felted`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.carve?` · ${cvOn?'carving':'carve'} at ${Math.round(100*(cvAt??S.carveAt))}%, felted ${Math.round(100*cvCov)}%`:'')+(S.moth?` · moths ${moStat[0]}, larvae ${moStat[1]}`:'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz, canvas ${Math.round(100*sndM)}% felted`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
@@ -939,7 +958,7 @@ function scGather(){const v={};for(const s of FS.SETTINGS){const el=document.get
 function scApply(sc){if(!sc)return;const v=sc.v||{};
  for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el)continue;const k=s.id.replace(/^ctrl/,''),want=k in v?v[k]:(BOOLT.includes(s.type)?(s.default?1:0):s.default);
   const cur=el.type==='checkbox'?(el.checked?1:0):el.value;if(String(cur)===String(want))continue;if(el.type==='checkbox')el.checked=!!want;else el.value=want;el.dispatchEvent(new Event('change',{bubbles:true}))}
- readAll();updVals();if(v._mode&&MODES[v._mode]){stT=0;setMode(v._mode)}scActive=sc.name;scRender();scSay('Scene: '+sc.name)}
+ readAll();updVals();showIfs();if(v._mode&&MODES[v._mode]){stT=0;setMode(v._mode)}scActive=sc.name;scRender();scSay('Scene: '+sc.name)}
 function scRender(){const box=$('#cpScenes');if(!box)return;const l=scAll();
  box.innerHTML=l.length?l.map((s,i)=>`<div class="cp-scene"><button type="button" class="cp-scene-go" data-i="${i}" aria-pressed="${s.name===scActive}">${i<9?`<kbd>${i+1}</kbd>`:'<kbd aria-hidden="true"> </kbd>'}<span>${scEsc(s.name)}</span>${s.shared?'<small>shared</small>':''}</button>`+
   `<button type="button" class="cp-scene-share" data-i="${i}" title="Copy a link that opens Felt in this scene" aria-label="Copy link to ${scEsc(s.name)}">Link</button>`+
@@ -966,6 +985,11 @@ function scInit(){const box=$('#cpScenes');if(!box)return;
  fetch('scenes.json?t='+Date.now()).then(r=>r.ok?r.json():null).then(d=>{scShared=d&&Array.isArray(d.scenes)?d.scenes.filter(s=>s&&s.name&&s.v):[];scRender()}).catch(()=>{});
  const q=Q.get('scene');if(q)scFromLink(q).then(sc=>{const l=scLoad().filter(s=>s.name!==sc.name);l.push({...sc,savedAt:Date.now()});scStore(l);scApply(sc)}).catch(()=>msg('Could not open that scene link.'))}
 scInit();
+// body.panel-open mirrors the Controls panel (as on Spot), so the Info panel sits beside Controls, not under it
+const syncOpen=()=>document.body.classList.toggle('panel-open',!panel.classList.contains('hidden'));new MutationObserver(syncOpen).observe(panel,{attributes:true,attributeFilter:['class']});syncOpen();
+// settings that only matter when their feature is on (moths, carve, robe) show only then
+const showIfs=()=>panel.querySelectorAll('[data-show-if]').forEach(d=>{const c=document.getElementById(d.dataset.showIf);d.hidden=!(c&&c.checked)});
+panel.addEventListener('change',showIfs);panel.addEventListener('input',showIfs);showIfs();
 
 /* Keys: V camera, C controls, P pause, A process, X clear, K skeleton, F fullscreen, D info, 1–8 modes */
 const KEYMODES=['card','lay','wet','rub','full','fibres','felt','field'];
