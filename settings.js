@@ -65,6 +65,7 @@
     { id: "ctrlZoom", type: "range", label: "Zoom", min: 1, max: 6, step: 0.1, default: 1, format: "times", param: "zoom",
       help: "Magnifies the view around the body and follows it. Display only. Same as Z, or the mouse wheel." },
     { id: "ctrlSkel", type: "switch", label: "Show skeleton", default: true, param: "skel", help: "Same as K." },
+    { id: "ctrlHideFelt", type: "switch", label: "Hide felt", default: false, param: "hideFelt", help: "Hide the felt so only the movement shows: skeleton, flock and the resistances. The felt keeps building underneath and comes back when you switch this off. Same as H." },
     { id: "ctrlHemRing", type: "switch", label: "Show hem ring", default: false, param: "hemRing",
       help: "The ring of points hanging below the hips stands in for the robe's hem. Hidden or not, it still sheds fibre into the piece." },
   ];
@@ -94,7 +95,7 @@
       { section: "Robe and gesture", items: ["ctrlDrag", "ctrlSpread", "ctrlSpeed", "ctrlDist"] },
     ] },
     { tab: "show", label: "Show", icon: "slideshow", group: true, blocks: [
-      { section: "Room", items: ["ctrlProj", "ctrlDrift", "ctrlVfov", "ctrlZoom", "ctrlSkel", "ctrlHemRing"] },
+      { section: "Room", items: ["ctrlProj", "ctrlDrift", "ctrlVfov", "ctrlZoom", "ctrlSkel", "ctrlHideFelt", "ctrlHemRing"] },
       { section: "Profile", items: [{ widget: "profile" }] },
       { section: "Output", items: [{ widget: "output" }] },
       { section: "Keys", items: [{ widget: "keys" }] },
@@ -349,7 +350,7 @@
         return (
           `<dl class="cp-keys">` +
           [["V", "Camera on / off"], ["Z", "Zoom 1× / 2× / 4×"], ["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
-            ["F", "Fullscreen"], ["D", "Info panel"], ["1–8, G, E", "Stages and modes; G Flock on / off, E next Explore mode"], ["9, 0, W, S", "Keratin, Lanolin, Shed, Sound on / off"]]
+            ["F", "Fullscreen"], ["H", "Hide felt"], ["D", "Info panel"], ["1–8, G, E", "Stages and modes; G Flock on / off, E next Explore mode"], ["9, 0, W, S", "Keratin, Lanolin, Shed, Sound on / off"]]
             .map(([k, l]) => `<dt><kbd>${k}</kbd></dt><dd>${l}</dd>`).join("") +
           `</dl>`
         );

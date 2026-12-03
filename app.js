@@ -636,6 +636,7 @@ const EXPLORE=['staple','crimp','carding','batt','agitate','fulling','migrate','
 /* ---------- overlay ---------- */
 let lastF=null;
 function overlay(){
+ art.style.visibility=S.hideFelt?'hidden':'';
  ox.clearRect(0,0,W,H);drawFlock();drawOdour();drawRain();if(!S.skel||!lastF)return;
  const{F,sp}=lastF,P=dye(),n=F.pts.length;
  ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
@@ -776,7 +777,7 @@ addEventListener('keydown',e=>{
  if(document.documentElement.classList.contains('show-start'))return;
  const k=e.key.toLowerCase();
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
- else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
+ else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='h')setInput('ctrlHideFelt',!S.hideFelt);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
  else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g')setInput('ctrlFlock',!S.flk);else if(k==='e'){stT=0;setMode(EXPLORE[(EXPLORE.indexOf(S.mode)+1)%EXPLORE.length])}
 });
