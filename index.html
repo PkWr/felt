@@ -29,9 +29,28 @@
        the showreel or the Igloo skip it and go straight in. -->
   <script>if (!location.search) document.documentElement.classList.add("show-start");</script>
   <div id="startScreen">
-    <button type="button" id="startOpen" aria-label="Open Felt">open</button>
+    <div class="start-scroll" id="startText" role="button" tabindex="0" aria-label="Open Felt. Text about felt and the stages of felting.">
+      <div class="start-scroll-inner">
+      <div class="start-loop">
+        <h1 class="start-title">felt</h1>
+        <p>Felt is the oldest textile. Each wool fibre is covered in tiny scales. With warm water, soap and movement the scales open, catch on each other and lock, until loose fleece becomes one dense cloth, without spinning or weaving.</p>
+        <h2 class="start-title">card</h2>
+        <p>Carding combs the washed fleece between two toothed boards until the fibres lie parallel, open and even. Here the body is the comb: as it moves, fibres line up along its direction of travel.</p>
+        <h2 class="start-title">lay out</h2>
+        <p>The carded wool is laid out in thin layers called batts, each one at right angles to the last, so the fibres can grip in every direction. Here each new layer turns 90° while the body keeps moving.</p>
+        <h2 class="start-title">wet</h2>
+        <p>Warm soapy water is sprinkled over the layers. The scales open, and the wool softens, flattens and darkens. Here movement spreads soft washes of colour, and the piece slowly blurs.</p>
+        <h2 class="start-title">rub</h2>
+        <p>Rubbing by hand works the fibres into one another. They migrate, curl and begin to tangle; this is when loose wool first holds together. Here moving joints shed fibres that wander and knot.</p>
+        <h2 class="start-title">full</h2>
+        <p>Fulling is the hard work: rolling, throwing and kneading. The felt shrinks, by as much as a third, and becomes dense and strong. Here the whole piece slowly draws in toward the body.</p>
+        <h2 class="start-title">robe</h2>
+        <p>The felt becomes a robe, and the robe holds the body back. Hands, feet and hem lag behind each gesture, and that drag is written into every line.</p>
+      </div>
+      </div>
+    </div>
     <!-- Version: the one place it is set; app.js reads it for the Info panel. Bump it with each changelog entry. -->
-    <a class="start-version" id="feltVersion" href="https://github.com/PkWr/felt" title="Source">v0.6</a>
+    <a class="start-version" id="feltVersion" href="https://github.com/PkWr/felt" title="Source">v0.7</a>
     <!-- Side strip, as on pkwr.github.io/projects: yellow, "Felt · About"
          set sideways. Rolling over (or clicking / tapping) it slides the
          About panel out; its text is read from about.html (one copy). -->
@@ -76,13 +95,24 @@
     (function () {
       if (!document.documentElement.classList.contains("show-start")) return;
       var root = document.documentElement;
-            var btn = document.getElementById("startOpen");
+            var btn = document.getElementById("startText");
       function open() {
         if (!root.classList.contains("show-start")) return;
         root.classList.add("start-leaving");
         setTimeout(function () { root.classList.remove("show-start", "start-leaving"); }, 500);
       }
-      btn.addEventListener("click", open);
+      // Chase's start page: the text scrolls as a loop (a second copy follows the
+      // first), and the text itself is the way in: click, Enter or Space.
+      (function () {
+        var inner = btn.querySelector(".start-scroll-inner"), loop = inner.querySelector(".start-loop");
+        var copy = loop.cloneNode(true); copy.setAttribute("aria-hidden", "true"); inner.appendChild(copy);
+        function speed() { var sz = parseFloat(getComputedStyle(btn).fontSize) || 16; inner.style.animationDuration = Math.max(120, loop.offsetHeight / (sz * 0.25)) + "s"; }
+        speed(); window.addEventListener("resize", speed);
+      })();
+      var drawerWasOpen = false;
+      btn.addEventListener("pointerdown", function () { drawerWasOpen = document.getElementById("startDrawer").classList.contains("is-open"); }, true);
+      btn.addEventListener("click", function () { if (drawerWasOpen) { drawerWasOpen = false; return; } open(); });
+      btn.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
       // About panel: opens when the strip is rolled over, focused, clicked or
       // tapped; closes when the mouse leaves it, on the strip again, Escape,
       // or a click / tap elsewhere.
@@ -102,7 +132,7 @@
       drawer.addEventListener("mouseleave", function () { if (!touchy()) setAbout(false); });
       // Desktop: rolling onto the open circle tucks the About away, so the
       // window onto the motion is clear.
-      document.getElementById("startOpen").addEventListener("mouseenter", function () { if (!touchy()) setAbout(false); });
+      document.getElementById("startText").addEventListener("mouseenter", function () { if (!touchy()) setAbout(false); });
       strip.addEventListener("click", function () {
         // a click straight after the rollover opened it shouldn't close it again
         if (Date.now() - openedAt < 400) return;

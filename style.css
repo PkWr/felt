@@ -1449,3 +1449,19 @@ body.reel-bar-on #reelCaption { bottom: calc(clamp(16px, 2.6vh, 40px) + 48px); }
 body.drop-on::after { content: "Drop a BVH motion file — nothing is uploaded"; }
 #camPreview { position: fixed; top: 16px; left: 16px; width: 180px; z-index: 20; transform: scaleX(-1); border-radius: 6px; opacity: 0.85; pointer-events: none; }
 #camPreview[hidden] { display: none; }
+
+/* Start page, as on chase.pkwr.co: black, with the text explaining each
+   stage of felting scrolling as a loop. Yellow terms, white text; hover
+   pauses it; clicking the text (or Enter) opens the app. */
+html.show-start #startScreen { display: block; background: #000; --strip-w: 44px; }
+.start-scroll { position: absolute; inset: 0; overflow: hidden; text-align: left; color: #fff; --sz: calc((100vw - 18vw - var(--strip-w)) / 13); font-size: var(--sz); line-height: 1.2; cursor: pointer; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 95%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 95%, transparent); }
+.start-scroll:focus-visible { outline: 2px solid var(--spot-yellow); outline-offset: -6px; }
+.start-scroll-inner { animation: feltScroll 120s linear infinite; will-change: transform; }
+.start-scroll:hover .start-scroll-inner { animation-play-state: paused; }
+.start-loop { padding: 14vh calc(9vw + var(--strip-w)) 34vh 9vw; }
+.start-scroll p { margin: 0 0 1em; font-weight: 300; }
+.start-scroll .start-title { color: var(--spot-yellow); margin: 0 0 .6em; font-size: inherit; line-height: 1.2; font-weight: 300; }
+.start-loop .start-title:not(:first-child) { margin-top: 1.4em; }
+.start-scroll p:hover, .start-scroll .start-title:hover { text-decoration: underline wavy var(--spot-yellow); text-decoration-thickness: .04em; text-underline-offset: .14em; text-decoration-skip-ink: none; }
+@keyframes feltScroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+@media (prefers-reduced-motion: reduce) { .start-scroll { overflow: auto; -webkit-mask-image: none; mask-image: none; } .start-scroll-inner { animation: none; } .start-loop[aria-hidden] { display: none; } }
