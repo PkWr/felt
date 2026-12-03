@@ -466,6 +466,42 @@ function rain(){
  ax.globalAlpha=.12;ax.fillStyle=bg;ax.fill(soak);
  ax.globalAlpha=1;
 }
+/* Moths: clothes moths live on wool. Adults flutter about, drawn to the thickest felt, and lay eggs
+   there; the larvae eat, leaving holes and thinning the felt, then become moths and breed again.
+   Breeding sets how fast the colony grows; Amount sets how many there can be. */
+let MO=[],moStat=[0,0];
+function moths(){
+ const cap=Math.round(4+S.mothAmt*220),D=(x,y)=>dAt(x,y),bg=PAL[S.pal].bg;
+ if(!MO.length)for(let i=0;i<Math.round(2+S.mothAmt*8);i++)MO.push({x:Math.random()*W,y:Math.random()*H*.8,vx:0,vy:0,ad:1,age:Math.random()*300,ph:Math.random()*TAU,food:0});
+ const eat=new Path2D(),born=[];let na=0,nl=0;
+ for(const m of MO){m.age++;
+  if(m.ad){na++; // adult: flutters, wafted by the air, drawn up the felt's gradient
+   const h=8*dpr,gx=D(m.x+h,m.y)-D(m.x-h,m.y),gy=D(m.x,m.y+h)-D(m.x,m.y-h),c=cellAt(m.x,m.y);
+   m.vx=m.vx*.92+(Math.random()-.5)*.9+Math.max(-.15,Math.min(.15,gx*.05))+(FX?FX[c]*.04:0);m.vy=m.vy*.92+(Math.random()-.5)*.9+Math.max(-.15,Math.min(.15,gy*.05))+(FY?FY[c]*.04:0)-.01;
+   const s=Math.hypot(m.vx,m.vy);if(s>2.2){m.vx*=2.2/s;m.vy*=2.2/s}
+   m.x+=m.vx*dpr;m.y+=m.vy*dpr;
+   if(D(m.x,m.y)>1.2&&MO.length+born.length<cap&&Math.random()<S.mothBreed*.012)born.push({x:m.x,y:m.y,vx:0,vy:0,ad:0,age:0,ph:Math.random()*TAU,food:0,a:Math.random()*TAU});
+   if(m.age>900+Math.random()*600)m.dead=1}
+  else{nl++; // larva: creeps towards food and eats
+   const d=D(m.x,m.y);m.a+=(Math.random()-.5)*.6;
+   const ahead=D(m.x+Math.cos(m.a)*6*dpr,m.y+Math.sin(m.a)*6*dpr);if(ahead<d*.7)m.a+=Math.PI*(.5+Math.random()*.5);
+   m.x+=Math.cos(m.a)*.25*dpr;m.y+=Math.sin(m.a)*.25*dpr;
+   if(d>.15){const r=(1.4+Math.random()*1.6)*dpr;eat.moveTo(m.x+r,m.y);eat.arc(m.x,m.y,r,0,TAU);const c=cellAt(m.x,m.y);DN[c]=Math.max(0,DN[c]-.03);m.food+=.01}
+   else if(m.age>500)m.dead=1; // starved
+   if(m.food>3){m.ad=1;m.age=0;m.vy=-1}}
+  if(m.x<-20||m.x>W+20||m.y<-20||m.y>H+20){if(S.proj==='wrap'&&m.y>=0&&m.y<=H)m.x=(m.x+W)%W;else m.dead=1}}
+ MO=MO.filter(m=>!m.dead).concat(born);
+ if(!MO.length&&S.mothBreed>0)MO.push({x:Math.random()<.5?-10:W+10,y:Math.random()*H*.6,vx:0,vy:0,ad:1,age:0,ph:0,food:0}); // a new moth finds its way in
+ moStat=[na,nl];
+ ax.globalAlpha=.22;ax.fillStyle=bg;ax.fill(eat);ax.globalAlpha=1;
+}
+function drawMoths(){
+ if(!S.moth||!MO.length)return;const wings=new Path2D(),grubs=new Path2D();
+ for(const m of MO){if(m.ad){const f=.35+.65*Math.abs(Math.sin(T*18+m.ph)),w=3.2*dpr*f,h=2.2*dpr;
+   wings.moveTo(m.x,m.y);wings.ellipse(m.x-w*.6,m.y,w*.6,h,-.4,0,TAU);wings.moveTo(m.x+w*1.2,m.y);wings.ellipse(m.x+w*.6,m.y,w*.6,h,.4,0,TAU)}
+  else{grubs.moveTo(m.x,m.y);grubs.ellipse(m.x,m.y,1.3*dpr,.8*dpr,m.a,0,TAU)}}
+ ox.globalAlpha=.5;ox.fillStyle='#d9cfb8';ox.fill(wings);ox.globalAlpha=.7;ox.fillStyle='#efe6d2';ox.fill(grubs);ox.globalAlpha=1;
+}
 /* Sound: threads make noise as they are laid down (brushed noise and plucked
    tones from moving joints, Web Audio, no files). As the felt builds, the sound
    muffles: each voice is filtered and quietened by the density where it is laid,
@@ -639,7 +675,7 @@ const EXPLORE=['staple','crimp','carding','batt','agitate','fulling','migrate','
 let lastF=null;
 function overlay(){
  art.style.visibility=S.hideFelt?'hidden':'';
- ox.clearRect(0,0,W,H);drawFlock();drawOdour();drawRain();if(!S.skel||!lastF)return;
+ ox.clearRect(0,0,W,H);drawFlock();drawMoths();drawOdour();drawRain();if(!S.skel||!lastF)return;
  const{F,sp}=lastF,P=dye(),n=F.pts.length;
  ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
  for(let i=0;i<n;i++){const j=F.parent[i];if(j>=0&&ok(sp[i],sp[j])){ox.moveTo(sp[j][0],sp[j][1]);ox.lineTo(sp[i][0],sp[i][1])}}
@@ -656,7 +692,88 @@ let zf=[.5,.5],zs=1;
 function zoomTo(p){
  zs+=(S.zoom-zs)*.08;if(p){zf[0]+=(p[0]/W-zf[0])*.05;zf[1]+=(p[1]/H-zf[1])*.05}
  const t=zs>1.001?`scale(${zs.toFixed(3)})`:'',o=`${(zf[0]*100).toFixed(2)}% ${(zf[1]*100).toFixed(2)}%`;
- for(const c of [art,ov]){c.style.transformOrigin=o;c.style.transform=t}
+ for(const c of [art,robeC,ov]){c.style.transformOrigin=o;c.style.transform=t}
+}
+
+/* ---------- robe: a faceted felt robe that follows the body and acts as a lens ----------
+   As on Spot's 3D forms: each facet looks at the felt just behind it, drawn in towards the facet's
+   centre (magnify) and pushed along its slope (bend), with a bright rim where it turns away and an
+   optional colour fringe. The robe hangs from the shoulders to the hem, takes in the arms like a
+   cape, lags behind the body like heavy cloth, and its facets tilt as it swings. WebGL, no library. */
+const robeC=document.createElement('canvas');robeC.id='robe';robeC.style.visibility='hidden';art.after(robeC);
+const RB={gl:null,prog:null,buf:null,tex:null,loc:null,V:null,vel:null,jit:null,tilt:null,R:0,C:0,on:false,fail:false};
+const ROBE_VS=`attribute vec2 aPos;attribute vec3 aN;attribute vec2 aC;uniform vec2 res;varying vec2 vPx;varying vec3 vN;varying vec2 vC;
+void main(){vPx=aPos;vN=aN;vC=aC;gl_Position=vec4(aPos.x/res.x*2.0-1.0,1.0-aPos.y/res.y*2.0,0.0,1.0);}`;
+const ROBE_FS=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D tex;uniform vec2 res;uniform float magnify,bend,rimAmt,alpha;uniform int fringe;
+varying vec2 vPx;varying vec3 vN;varying vec2 vC;
+void main(){vec3 n=normalize(vN);vec2 p=vC+(vPx-vC)/(1.0+magnify*2.5);vec2 off=-n.xy*bend*0.12*res.y;vec3 col;
+ if(fringe==1){col.r=texture2D(tex,clamp((p+off*0.9)/res,0.0,1.0)).r;col.g=texture2D(tex,clamp((p+off)/res,0.0,1.0)).g;col.b=texture2D(tex,clamp((p+off*1.12)/res,0.0,1.0)).b;}
+ else col=texture2D(tex,clamp((p+off)/res,0.0,1.0)).rgb;
+ float facing=max(n.z,0.0),rim=pow(1.0-facing,2.5),spec=pow(max(dot(n,normalize(vec3(-0.35,-0.55,0.75))),0.0),60.0);
+ float lit=dot(n,normalize(vec3(0.45,-0.5,0.75)));col*=mix(1.0,0.7+0.6*max(lit,0.0),rimAmt); // each facet catches the light its own way
+ col=mix(col,vec3(1.0),clamp(rim*rimAmt*0.9+spec*rimAmt,0.0,1.0));col+=vec3(0.06*rimAmt*(1.0-facing));
+ gl_FragColor=vec4(col*alpha,alpha);}`;
+function robeInit(){
+ if(RB.gl||RB.fail)return !!RB.gl;
+ const gl=robeC.getContext('webgl',{premultipliedAlpha:true,alpha:true,antialias:true,preserveDrawingBuffer:true});
+ if(!gl){RB.fail=true;msg('The robe needs WebGL, which this browser has turned off.');return false}
+ const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s};
+ const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,ROBE_VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,ROBE_FS));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
+ RB.loc={};for(const a of ['aPos','aN','aC'])RB.loc[a]=gl.getAttribLocation(pr,a);for(const u of ['res','tex','magnify','bend','rimAmt','alpha','fringe'])RB.loc[u]=gl.getUniformLocation(pr,u);
+ RB.buf=gl.createBuffer();RB.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,RB.tex);
+ for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);RB.gl=gl;RB.prog=pr;return true}
+const hrand=(i,k)=>{const x=Math.sin(i*127.1+k*311.7)*43758.5453;return x-Math.floor(x)};
+function robeOff(){if(RB.gl){RB.gl.clearColor(0,0,0,0);RB.gl.clear(RB.gl.COLOR_BUFFER_BIT)}RB.V=null;robeC.style.visibility='hidden'}
+function robe(sp,grp){
+ if(!MP||!sp.length||!robeInit())return;robeC.style.visibility='';
+ if(robeC.width!==W||robeC.height!==H){robeC.width=W;robeC.height=H}
+ const gl=RB.gl,C=Math.max(3,Math.round(S.robeFacets)),R=Math.round(C*1.5);
+ if(RB.R!==R||RB.C!==C||!RB.V){RB.R=R;RB.C=C;RB.V=null}
+ // which bones the robe takes in: all but the head (a body-group leaf at the top of the spine)
+ const n=MP.length,kids=new Array(n).fill(0);for(let i=0;i<n;i++)if(MP[i]>=0)kids[MP[i]]++;
+ let head=-1;for(let i=0;i<n;i++)if(MP[i]>=0&&!kids[i]&&grp[i]===0&&(head<0||sp[i][1]<sp[head][1]))head=i;
+ const neck=head>=0?MP[head]:0,root=sp[0],unw=x=>x-W*Math.round((x-root[0])/W)*(S.proj==='wrap'?1:0);
+ const pts=[];for(let i=0;i<n;i++){const p=MP[i];if(p<0||i===head||!ok(sp[p],sp[i]))continue;for(let s=0;s<=6;s++){const t=s/6;pts.push([unw(sp[p][0]+(sp[i][0]-sp[p][0])*t),sp[p][1]+(sp[i][1]-sp[p][1])*t])}}
+ const hemP=[];for(let i=n;i<sp.length;i++)hemP.push([unw(sp[i][0]),sp[i][1]]);
+ if(pts.length<4)return;
+ const yTop=sp[neck][1]+6*dpr;let yBot=-1e9;for(const h of hemP)yBot=Math.max(yBot,h[1]);if(yBot<yTop+40*dpr)yBot=Math.max(...pts.map(p=>p[1]))+20*dpr;
+ const pad=Math.max(14*dpr,(yBot-yTop)*(.08+S.robeFull*.16)),bh=(yBot-yTop)/R;
+ // target outline row by row: the widest the body reaches in that band, plus some cloth
+ const T2=[];let last=null;
+ for(let r=0;r<=R;r++){const y=yTop+r*bh;let lo=1e9,hi=-1e9;for(const p of pts)if(Math.abs(p[1]-y)<bh*1.2){lo=Math.min(lo,p[0]);hi=Math.max(hi,p[0])}
+  if(lo>hi){if(last){lo=last[0];hi=last[1]}else{lo=root[0]-pad;hi=root[0]+pad}}
+  const fl=1+r/R*S.robeFull*.6,cx=(lo+hi)/2,hw=((hi-lo)/2+pad)*fl;last=[lo,hi];T2.push([cx-hw,cx+hw,y])}
+ const k=.08+.5*(1-S.drag);
+ if(!RB.V){RB.V=[];RB.vel=[];for(let r=0;r<=R;r++)for(let c=0;c<=C;c++){const t=T2[r],u=c/C;RB.V.push([t[0]+(t[1]-t[0])*u,t[2]]);RB.vel.push([0,0])}}
+ for(let r=0;r<=R;r++)for(let c=0;c<=C;c++){const i=r*(C+1)+c,t=T2[r],u=c/C,v=RB.V[i],w=RB.vel[i];
+  const jx=(c>0&&c<C?(hrand(i,1)-.5)*.5:0)*(t[1]-t[0])/C,jy=(r>0&&r<R?(hrand(i,2)-.5)*.5:0)*bh;
+  const tx=t[0]+(t[1]-t[0])*u+jx,ty=t[2]+jy,kk=k*(1-.5*r/R); // the hem lags more than the shoulders
+  w[0]=w[0]*.82+(tx-v[0])*kk;w[1]=w[1]*.82+(ty-v[1])*kk;v[0]+=w[0];v[1]+=w[1]}
+ // facets: two triangles per cell, each with its own tilt, swung by the cloth's movement
+ const data=[],push=(a,nx,ny,nz,cx,cy)=>{let x=a[0];if(S.proj==='wrap')x=(x%W+W)%W;data.push(x,a[1],nx,ny,nz,cx,cy)};
+ let tri=0;
+ for(let r=0;r<R;r++)for(let c=0;c<C;c++){const i0=r*(C+1)+c,i1=i0+1,i2=i0+C+1,i3=i2+1;
+  for(const [a,b,d] of [[i0,i1,i2],[i1,i3,i2]]){tri++;const A=RB.V[a],B=RB.V[b],D=RB.V[d],cx=(A[0]+B[0]+D[0])/3,cy=(A[1]+B[1]+D[1])/3;
+   const u=(c+.5)/C*2-1,sw=(RB.vel[a][0]+RB.vel[b][0]+RB.vel[d][0])/3/dpr;
+   let nx=u*.85+(hrand(tri,3)-.5)*S.robeFacet*1.4+sw*.06,ny=-.12+(r/R)*.25+(hrand(tri,4)-.5)*S.robeFacet*1.4,nz=Math.sqrt(Math.max(.05,1-u*u*.7));
+   const m=Math.hypot(nx,ny,nz);nx/=m;ny/=m;nz/=m;
+   if(S.proj==='wrap'&&Math.abs(A[0]-B[0])>W/2)continue;
+   push(A,nx,ny,nz,cx,cy);push(B,nx,ny,nz,cx,cy);push(D,nx,ny,nz,cx,cy)}}
+ gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ gl.bindTexture(gl.TEXTURE_2D,RB.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,art);
+ gl.bindBuffer(gl.ARRAY_BUFFER,RB.buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
+ const st=28;gl.enableVertexAttribArray(RB.loc.aPos);gl.vertexAttribPointer(RB.loc.aPos,2,gl.FLOAT,false,st,0);
+ gl.enableVertexAttribArray(RB.loc.aN);gl.vertexAttribPointer(RB.loc.aN,3,gl.FLOAT,false,st,8);
+ gl.enableVertexAttribArray(RB.loc.aC);gl.vertexAttribPointer(RB.loc.aC,2,gl.FLOAT,false,st,20);
+ const liquid=S.robeLens;gl.uniform2f(RB.loc.res,W,H);gl.uniform1i(RB.loc.tex,0);gl.uniform1f(RB.loc.magnify,.8-.65*liquid);gl.uniform1f(RB.loc.bend,.15+.85*liquid);
+ gl.uniform1f(RB.loc.rimAmt,S.robeRim);gl.uniform1f(RB.loc.alpha,S.robeAlpha);gl.uniform1i(RB.loc.fringe,S.robeFringe?1:0);
+ gl.drawArrays(gl.TRIANGLES,0,data.length/7);
 }
 
 /* ---------- loop ---------- */
@@ -674,11 +791,13 @@ function loop(now){
   const sp=disp.concat(hem.map(h=>h.p)).map(proj),grp=F.group.concat(hem.map(()=>3));
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
   MP=F.parent;MODES[S.mode](sp,prevS,grp);
-  if(S.resK||S.resL||S.resW||S.resS)layDN(sp,prevS);
+  if(S.resK||S.resL||S.resW||S.resS||S.moth)layDN(sp,prevS);
   if(S.resS)sound(sp,prevS);
   if(S.resK||S.resL)airStep(sp,prevS,S.resK,S.resL);else if(OD.length)OD=[];
   if(S.flk)flock(sp,prevS);else if(FL.length){FL=[];flL=null}
   if(S.resW)rain();else if(WD.length)WD=[];
+  if(S.moth)moths();else if(MO.length)MO=[];
+  if(S.robe)robe(sp,grp);else if(RB.V)robeOff();
   prevS=sp;lastF={F:{pts:disp,parent:F.parent},sp};zoomTo(sp[0]);
   frames++;if((infoT-=raw)<0){infoT=.25;info(F)}
  }
@@ -689,7 +808,7 @@ function loop(now){
 /* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
-const SCALE={drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
+const SCALE={mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
 function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
@@ -732,7 +851,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
- $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz, canvas ${Math.round(100*sndM)}% felted`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.moth?` · moths ${moStat[0]}, larvae ${moStat[1]}`:'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz, canvas ${Math.round(100*sndM)}% felted`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
@@ -779,7 +898,7 @@ addEventListener('keydown',e=>{
  if(document.documentElement.classList.contains('show-start'))return;
  const k=e.key.toLowerCase();
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
- else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='h')setInput('ctrlHideFelt',!S.hideFelt);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
+ else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='h')setInput('ctrlHideFelt',!S.hideFelt);else if(k==='r')setInput('ctrlRobe',!S.robe);else if(k==='m')setInput('ctrlMoth',!S.moth);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
  else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g')setInput('ctrlFlock',!S.flk);else if(k==='e'){stT=0;setMode(EXPLORE[(EXPLORE.indexOf(S.mode)+1)%EXPLORE.length])}
 });
