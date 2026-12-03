@@ -380,13 +380,16 @@ function audioOn(){
  try{
   if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();
    const bus=AC.createGain(),lp=AC.createBiquadFilter(),verb=AC.createConvolver(),wet=AC.createGain(),master=AC.createGain();
-   lp.type='lowpass';lp.frequency.value=12000;wet.gain.value=.35;master.gain.value=.8;
+   lp.type='lowpass';lp.frequency.value=12000;wet.gain.value=.35;master.gain.value=1;
+   const comp=AC.createDynamicsCompressor(),out=AC.createGain();comp.threshold.value=-24;comp.ratio.value=4;out.gain.value=2.4*S.vol;
    const len=AC.sampleRate*2.5,ir=AC.createBuffer(2,len,AC.sampleRate);
    for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}
-   verb.buffer=ir;bus.connect(lp);lp.connect(master);lp.connect(verb);verb.connect(wet);wet.connect(master);master.connect(AC.destination);
+   verb.buffer=ir;bus.connect(lp);lp.connect(master);lp.connect(verb);verb.connect(wet);wet.connect(master);master.connect(comp);comp.connect(out);out.connect(AC.destination);
    const nz=AC.createBuffer(1,AC.sampleRate,AC.sampleRate),nd=nz.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-   AU={bus,lp,wet,master,noise:nz}}
-  AC.resume();
+   AU={bus,lp,wet,master,out,noise:nz}}
+  // iPhone/iPad: play through the silent switch (Safari 17+), like media rather than a ringtone.
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  AC.resume().then(()=>{voice(W/2,H*.35,6,0);msg('Sound on. Move to lay threads; the felt muffles them as it thickens.')});
  }catch(e){msg('Sound is not available in this browser.')}
 }
 function audioOff(){if(AC)AC.suspend()}
@@ -394,11 +397,11 @@ const PENTA=[0,2,4,7,9];
 function voice(x,y,v,d){
  const t=AC.currentTime,dur=.06+Math.random()*.22,muf=Math.max(220,9000*Math.exp(-d*.45));
  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=muf;
- const g=AC.createGain(),amp=Math.min(.22,.03+v*.008)/(1+d*.35);
+ const g=AC.createGain(),amp=Math.min(.55,.14+v*.03)/(1+d*.25);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
  lp.connect(g);g.connect(AU.bus);
  const src=AC.createBufferSource(),bp=AC.createBiquadFilter();src.buffer=AU.noise;src.playbackRate.value=.6+Math.random()*.8;
- bp.type='bandpass';bp.frequency.value=600+(1-y/H)*4200;bp.Q.value=3+Math.random()*9;
+ bp.type='bandpass';bp.frequency.value=600+(1-y/H)*4200;bp.Q.value=.8+Math.random()*2.5;
  src.connect(bp);bp.connect(lp);src.start(t,Math.random()*.5,dur+.05);
  if(Math.random()<.3){ // a plucked thread: pitch from height, pan-free
   const o=AC.createOscillator(),og=AC.createGain(),k=Math.floor((1-y/H)*15),f=196*2**((PENTA[k%5]+12*Math.floor(k/5))/12);
@@ -408,10 +411,10 @@ function voice(x,y,v,d){
 function sound(sp,pp){
  if(!AC||AC.state!=='running'||!pp)return;
  if(++sndF%20===0){let m=0;for(let i=0;i<DN.length;i++)m+=DN[i];sndM=m/DN.length;
-  const t=AC.currentTime;AU.lp.frequency.setTargetAtTime(Math.max(260,14000*Math.exp(-sndM*.6)),t,.4);AU.wet.gain.setTargetAtTime(.4/(1+sndM*3),t,.4);AU.master.gain.setTargetAtTime(.8/(1+sndM*.8),t,.4)}
+  const t=AC.currentTime;AU.lp.frequency.setTargetAtTime(Math.max(260,14000*Math.exp(-sndM*.6)),t,.4);AU.wet.gain.setTargetAtTime(.4/(1+sndM*3),t,.4);AU.master.gain.setTargetAtTime(1/(1+sndM*.4),t,.4);AU.out.gain.setTargetAtTime(2.4*S.vol,t,.1)}
  sndBudget=Math.min(3,sndBudget+.25);
  for(let i=0;i<sp.length&&sndBudget>=1;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;const v=Math.hypot(b[0]-a[0],b[1]-a[1])/dpr;
-  if(v>1.2&&Math.random()<v*.012*(.3+S.dens)){sndBudget--;voice(b[0],b[1],v,DN[cellAt(b[0],b[1])]||0)}}
+  if(v>.5&&Math.random()<v*.035*(.4+S.dens)){sndBudget--;voice(b[0],b[1],v,DN[cellAt(b[0],b[1])]||0)}}
 }
 function drawRain(){
  if(!S.resW||!WD.length)return;
@@ -480,7 +483,7 @@ function loop(now){
 /* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
-const SCALE={drag:100,dens:100,fade:100};
+const SCALE={drag:100,dens:100,fade:100,vol:100};
 function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}

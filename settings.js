@@ -39,6 +39,7 @@
       options: [["undyed", "Undyed"], ["indigo", "Indigo (blue)"], ["madder", "Madder (red)"], ["weld", "Weld (yellow)"], ["onion", "Onion skin (amber)"], ["walnut", "Walnut (brown)"], ["cochineal", "Cochineal (crimson)"], ["lichen", "Lichen (orchil violet)"], ["logwood", "Logwood (purple)"], ["oakgall", "Oak gall and iron (grey)"], ["fleece", "Fleece (light ground)"]] },
     { id: "ctrlCycle", type: "switch", label: "Cycle dyes", default: true, param: "cycle", after: "cycle",
       help: "Changes the dye on a timer without clearing, so each pass lands in a new colour." },
+    { id: "ctrlVol", type: "range", label: "Volume", min: 0, max: 100, step: 1, default: 70, int: true, format: "percent", param: "vol" },
     { id: "ctrlCycleSec", type: "range", label: "Each dye lasts", min: 3, max: 60, step: 1, default: 12, int: true, format: "seconds", param: "cycleSec" },
 
     // Body
@@ -78,7 +79,7 @@
       { section: "Felting stages", items: [{ widget: "stages" },
         { note: "The stages follow wet felting. How each maps to movement is a first guess, to test with Agnete." }] },
       { section: "Free modes", items: [{ widget: "free" }] },
-      { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlResW", "ctrlResS"] },
+      { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlResW", "ctrlResS"] }, "ctrlVol",
         { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. Shed: rain beads and runs off dense felt, but soaks into sparse felt, or where it keeps falling, and darkens it. Sound: threads make noise as they are laid, and the felt muffles it as it thickens. The Info panel (D) shows the % of the start still in the air." }] },
       { section: "Process", items: ["ctrlAuto", "ctrlStageSec", "ctrlKeep", "ctrlFade", "ctrlDens"] },
     ] },
