@@ -12,7 +12,7 @@ const PAL={undyed:{bg:'#14120f',c:['#f1ebdd','#cbbfa9','#9a8a74','#6d5f50']},ind
 const S={mode:'felt',paused:false};
 let W=1,H=1,dpr=1,T=0;
 const TAU=Math.PI*2;
-let dyeK=null;const DYES=['undyed','madder','onion','weld','walnut','cochineal','lichen','logwood','indigo','oakgall'],dye=()=>PAL[dyeK||S.pal].c;
+let dyeK=null,cyLen=12;const DYES=['undyed','madder','onion','weld','walnut','cochineal','lichen','logwood','indigo','oakgall'],dye=()=>PAL[dyeK||S.pal].c;
 const msg=t=>{const el=$('#cpBvhStatus');if(el)el.textContent=t;const w=$('#diagWarning');if(w){w.textContent=t;w.classList.toggle('hidden',!/Could not/.test(t))}};
 
 function clearArt(){ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);parts=[];if(DN)DN.fill(0);OD=[];if(WT)WT.fill(0);WD=[];wStat=[0,0];}
@@ -782,7 +782,7 @@ function loop(now){
  const raw=Math.min(.05,(now-last)/1000);last=now;
  if(!S.paused){
   const dt=raw*S.speed;T+=dt;
-  if(S.cycle&&(cyT+=dt)>S.cycleSec){cyT=0;dyeK=DYES[(DYES.indexOf(dyeK||S.pal)+1)%DYES.length]}
+  if(S.cycle&&(cyT+=dt)>(S.cycleRand?cyLen:S.cycleSec)){cyT=0;cyLen=3+Math.random()*Math.max(1,S.cycleSec*2-3);dyeK=DYES[(DYES.indexOf(dyeK||S.pal)+1)%DYES.length]} // random: each dye lasts anywhere from 3 s to twice the set time
   if(S.auto&&(stT+=dt)>S.stageSec){stT=0;const i=PROC.indexOf(S.mode);if(i===PROC.length-1&&!S.keep)clearArt();setMode(PROC[(i+1)%PROC.length])}
   const F=getFrame(dt);
   if(!disp||disp.length!==F.pts.length){disp=F.pts.map(p=>p.slice());prevS=null;hem=null}

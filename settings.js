@@ -50,6 +50,7 @@
     { id: "ctrlSndPluck", type: "range", label: "Plucked tones", min: 0, max: 100, step: 5, default: 35, int: true, format: "percent", param: "sndPluck", help: "Share of sounds that are plucked tones; the rest are brushed noise." },
     { id: "ctrlSndPitch", type: "range", label: "Pitch", min: -12, max: 12, step: 1, default: 0, int: true, format: "semis", param: "sndPitch", help: "Shifts the plucked tones up or down, in semitones." },
     { id: "ctrlSndVerb", type: "range", label: "Room", min: 0, max: 100, step: 5, default: 40, int: true, format: "percent", param: "sndVerb", help: "How much reverb, before the felt soaks it up." },
+    { id: "ctrlCycleRand", type: "switch", label: "Random length", default: false, param: "cycleRand", help: "Each dye lasts a random time, from 3 seconds to twice the length set below." },
     { id: "ctrlCycleSec", type: "range", label: "Each dye lasts", min: 3, max: 60, step: 1, default: 12, int: true, format: "seconds", param: "cycleSec" },
 
     // Body
@@ -109,7 +110,7 @@
       { section: "Character", items: ["ctrlSndSus", "ctrlSndMuf", "ctrlSndRate", "ctrlSndPluck", "ctrlSndPitch", "ctrlSndVerb"] },
     ] },
     { tab: "colour", label: "Colour", icon: "palette", blocks: [
-      { section: "Dye", items: ["ctrlPal", "ctrlCycle", "ctrlCycleSec"] },
+      { section: "Dye", items: ["ctrlPal", "ctrlCycle", "ctrlCycleRand", "ctrlCycleSec"] },
     ] },
     { tab: "body", label: "Body", icon: "animation", blocks: [
       { section: "Motion data", items: ["ctrlSource", { widget: "camera" }, "ctrlCamPv", { widget: "bvh" }] },
