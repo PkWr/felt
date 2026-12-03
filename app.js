@@ -473,13 +473,13 @@ function rain(){
 let MO=[],moStat=[0,0],LAY=[],ED=null,layT=0;
 // The felt is built in layers (each dye, or every 20 s). A copy of the piece is kept as each new layer
 // begins, so a larva eats the top layer first and then down through the older ones to the ground.
-function snapLayer(){if(!S.moth)return;const k=Math.min(1,2400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
+function snapLayer(){if(!(S.moth||S.carve)||(S.carve&&cvOn))return;const k=Math.min(1,2400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
  c.getContext('2d').drawImage(art,0,0,c.width,c.height);LAY.push(c);if(LAY.length>5)LAY.shift();layT=0}
 function moths(){
  const cap=Math.round(4+S.mothAmt*220),D=(x,y)=>dAt(x,y),bg=PAL[S.pal].bg;
  if(!MO.length)for(let i=0;i<Math.round(2+S.mothAmt*8);i++)MO.push({x:Math.random()*W,y:Math.random()*H*.8,vx:0,vy:0,ad:1,age:Math.random()*300,ph:Math.random()*TAU,food:0});
  if(!ED||ED.length!==cols*rows)ED=new Float32Array(cols*rows);for(let i=0;i<ED.length;i++)ED[i]*=.9995; // new felt slowly closes old holes
- if((layT+=1/60)>20||!LAY.length)snapLayer();
+ 
  const bites=[0,1,2,3,4,5].map(()=>new Path2D()),nb=[0,0,0,0,0,0],born=[];let na=0,nl=0;
  for(const m of MO){m.age++;
   if(m.ad){na++; // adult: flutters, wafted by the air, drawn up the felt's gradient
@@ -515,20 +515,28 @@ function drawMoths(){
 /* Carve: once the canvas is felted past a set share, the moving body (joints and the robe's hem) starts to
    take the felt away again, back to the ground, until it falls well below the threshold (15 points under). With
    Random on, a new threshold is drawn each time, between 30% and 95%. */
-let cvOn=false,cvAt=null,cvF=0,cvCov=0,cvT=0;
+let cvOn=false,cvAt=null,cvF=0,cvCov=0,cvT=0,CD=null;
 function carve(sp,pp){
  if(cvAt==null)cvAt=S.carveRand?.3+Math.random()*.65:S.carveAt;if(!S.carveRand)cvAt=S.carveAt;
  if(++cvF%15===0&&DN){let m=0;for(let i=0;i<DN.length;i++)m+=Math.min(1,DN[i]/3);cvCov=m/DN.length;
   if(!cvOn&&cvCov>cvAt){cvOn=true;cvT=0}else if(cvOn&&(cvCov<cvAt-.08||(cvT+=15)>60*20)){cvOn=false;if(S.carveRand)cvAt=.3+Math.random()*.65}}
- if(!cvOn||!pp)return;const bg=PAL[S.pal].bg;
+ if(!CD||CD.length!==cols*rows)CD=new Float32Array(cols*rows);
+ if(!cvOn){if(cvF%60===0)for(let i=0;i<CD.length;i++)CD[i]*=.97;return} // new felt closes old carving
+ if(!pp)return;
+ // carving peels layer by layer: each place remembers how deep it has been carved, and the brush there shows
+ // the layer below that (the newest copy first, then older dyes), and only past the oldest the ground
+ const bites=[0,1,2,3,4,5].map(()=>new Path2D()),nb=[0,0,0,0,0,0];
+ const brush=(x,y,r,amt)=>{const c=cellAt(x,y);CD[c]+=amt;const lv=Math.min(5,Math.min(LAY.length,Math.floor(CD[c]/1.5)));
+  const p=bites[lv];p.moveTo(x+r,y);p.arc(x,y,r,0,TAU);nb[lv]++;
+  const c0=Math.floor((x-r)/cell),c1=Math.floor((x+r)/cell),r0=Math.floor((y-r)/cell),r1=Math.floor((y+r)/cell);
+  for(let yy=Math.max(0,r0);yy<=Math.min(rows-1,r1);yy++)for(let xx=Math.max(0,c0);xx<=Math.min(cols-1,c1);xx++)DN[yy*cols+xx]*=lv>=LAY.length?.9:.98};
  for(let i=0;i<sp.length;i++){const a=pp[i],b=sp[i];if(!a||!ok(a,b))continue;const v=Math.hypot(b[0]-a[0],b[1]-a[1])/dpr;if(v<.4)continue;
-  const r=Math.min(80,16+v*3)*dpr,g=ax.createRadialGradient(b[0],b[1],0,b[0],b[1],r);g.addColorStop(0,hexA(bg,.45));g.addColorStop(.7,hexA(bg,.18));g.addColorStop(1,hexA(bg,0));
-  ax.fillStyle=g;ax.fillRect(b[0]-r,b[1]-r,2*r,2*r);
-  const c0=Math.floor((b[0]-r)/cell),c1=Math.floor((b[0]+r)/cell),r0=Math.floor((b[1]-r)/cell),r1=Math.floor((b[1]+r)/cell);
-  for(let y=Math.max(0,r0);y<=Math.min(rows-1,r1);y++)for(let x=Math.max(0,c0);x<=Math.min(cols-1,c1);x++)DN[y*cols+x]*=.9}
- // the robe's facets carve too, where its lower edge sweeps
- if(S.robe&&RB.V&&RB.vel){const C=RB.C,R=RB.R;for(let c=0;c<=C;c++){const i=R*(C+1)+c,v=RB.V[i],w=RB.vel[i],s=Math.hypot(w[0],w[1])/dpr;if(s<.4)continue;
-  const r=Math.min(40,8+s*3)*dpr,g=ax.createRadialGradient(v[0],v[1],0,v[0],v[1],r);g.addColorStop(0,hexA(bg,.25));g.addColorStop(1,hexA(bg,0));ax.fillStyle=g;ax.fillRect(v[0]-r,v[1]-r,2*r,2*r)}}
+  const r=Math.min(60,12+v*2.5)*dpr;brush(b[0],b[1],r,.03+v*.01);brush(b[0]+(Math.random()-.5)*r,b[1]+(Math.random()-.5)*r,r*.6,.02)}
+ if(S.robe&&RB.V&&RB.vel){const C=RB.C,R=RB.R;for(let c=0;c<=C;c++){const i=R*(C+1)+c,v=RB.V[i],w=RB.vel[i],s=Math.hypot(w[0],w[1])/dpr;if(s<.4)continue;brush(v[0],v[1],Math.min(40,8+s*3)*dpr,.02+s*.01)}}
+ const bg=PAL[S.pal].bg;
+ for(let lv=0;lv<6;lv++){if(!nb[lv])continue;const src=LAY[LAY.length-1-lv];ax.save();ax.clip(bites[lv]);ax.globalAlpha=.3;
+  if(src)ax.drawImage(src,0,0,W,H);else{ax.fillStyle=bg;ax.fillRect(0,0,W,H)}ax.restore()}
+ ax.globalAlpha=1;
 }
 /* Sound: threads make noise as they are laid down (brushed noise and plucked
    tones from moving joints, Web Audio, no files). As the felt builds, the sound
@@ -843,12 +851,13 @@ function loop(now){
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
   MP=F.parent;if(!(S.carve&&cvOn))MODES[S.mode](sp,prevS,grp); // while carving, the body only takes away
   if((S.resK||S.resL||S.resW||S.resS||S.moth||S.carve)&&!(S.carve&&cvOn))layDN(sp,prevS);
+  if((S.moth||S.carve)&&((layT+=dt)>20||!LAY.length))snapLayer(); // a new layer copy every 20 s (and at each dye change)
   if(S.carve)carve(sp,prevS);else{cvOn=false;cvAt=null}
   if(S.resS)sound(sp,prevS);
   if(S.resK||S.resL)airStep(sp,prevS,S.resK,S.resL);else if(OD.length)OD=[];
   if(S.flk)flock(sp,prevS);else if(FL.length){FL=[];flL=null}
   if(S.resW)rain();else if(WD.length)WD=[];
-  if(S.moth)moths();else if(MO.length){MO=[];LAY=[];ED=null}
+  if(S.moth)moths();else if(MO.length){MO=[];ED=null;if(!S.carve)LAY=[]}
   if(S.robe)robe(sp,grp);else if(RB.V)robeOff();
   prevS=sp;lastF={F:{pts:disp,parent:F.parent},sp};zoomTo(sp[0]);
   frames++;if((infoT-=raw)<0){infoT=.25;info(F)}
@@ -869,7 +878,7 @@ const AFTER={
  palette(){dyeK=null;stage.style.background=PAL[S.pal].bg;clearArt()},
  cycle(){cyT=0;if(!S.cycle)dyeK=null},
  source(){if(S.src==='camera'){if(!CAM.on)startCamera();return}if(CAM.on)stopCamera();if(S.src==='bvh'&&!B){msg('Load a BVH file first. Showing the performer until then.');setSrc('perform')}else if(S.src==='live'&&!live){msg('No live feed yet: a relay has to call felt.push(). Showing the performer until then.');setSrc('perform')}else setSrc(S.src)},
- clear(){clearArt();prevS=null;fp=[];FL=[];LAY=[];ED=null;NF=[];CO=null;VI=null;shT=0},
+ clear(){clearArt();prevS=null;fp=[];FL=[];LAY=[];ED=null;CD=null;NF=[];CO=null;VI=null;shT=0},
  sound(){S.resS?audioOn():audioOff()},
  campv(){camPreview()}
 };
