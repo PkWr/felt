@@ -32,6 +32,8 @@
 
     { id: "ctrlResW", type: "chip", label: "W Shed", default: false, param: "resW", help: "Rain: beads and runs off dense felt, soaks into sparse felt. Same as W." },
 
+    { id: "ctrlResS", type: "chip", label: "S Sound", default: false, param: "resS", after: "sound", help: "Threads make sound as they are laid; the denser the felt, the more muffled. Same as S." },
+
     // Colour
     { id: "ctrlPal", type: "select", label: "Wool", default: "undyed", param: "pal", after: "palette",
       options: [["undyed", "Undyed"], ["indigo", "Indigo (blue)"], ["madder", "Madder (red)"], ["weld", "Weld (yellow)"], ["onion", "Onion skin (amber)"], ["walnut", "Walnut (brown)"], ["cochineal", "Cochineal (crimson)"], ["lichen", "Lichen (orchil violet)"], ["logwood", "Logwood (purple)"], ["oakgall", "Oak gall and iron (grey)"], ["fleece", "Fleece (light ground)"]] },
@@ -76,8 +78,8 @@
       { section: "Felting stages", items: [{ widget: "stages" },
         { note: "The stages follow wet felting. How each maps to movement is a first guess, to test with Agnete." }] },
       { section: "Free modes", items: [{ widget: "free" }] },
-      { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlResW"] },
-        { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. Shed: rain beads and runs off dense felt, but soaks into sparse felt, or where it keeps falling, and darkens it. The Info panel (D) shows the % of the start still in the air." }] },
+      { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlResW", "ctrlResS"] },
+        { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. Shed: rain beads and runs off dense felt, but soaks into sparse felt, or where it keeps falling, and darkens it. Sound: threads make noise as they are laid, and the felt muffles it as it thickens. The Info panel (D) shows the % of the start still in the air." }] },
       { section: "Process", items: ["ctrlAuto", "ctrlStageSec", "ctrlKeep", "ctrlFade", "ctrlDens"] },
     ] },
     { tab: "colour", label: "Colour", icon: "palette", blocks: [
@@ -341,7 +343,7 @@
         return (
           `<dl class="cp-keys">` +
           [["V", "Camera on / off"], ["Z", "Zoom 1× / 2× / 4×"], ["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
-            ["F", "Fullscreen"], ["D", "Info panel"], ["1–8", "Stages and modes"], ["9, 0, W", "Keratin, Lanolin, Shed on / off"]]
+            ["F", "Fullscreen"], ["D", "Info panel"], ["1–8", "Stages and modes"], ["9, 0, W, S", "Keratin, Lanolin, Shed, Sound on / off"]]
             .map(([k, l]) => `<dt><kbd>${k}</kbd></dt><dd>${l}</dd>`).join("") +
           `</dl>`
         );
