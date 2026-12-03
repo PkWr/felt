@@ -26,6 +26,10 @@
       help: "How quickly older fibre fades. 0 = everything stays." },
     { id: "ctrlDens", type: "range", label: "Density", min: 0, max: 100, step: 1, default: 50, int: true, format: "percent", param: "dens" },
 
+    // Resistance (stackable, on top of any mode)
+    { id: "ctrlResK", type: "chip", label: "9 Keratin", default: false, param: "resK", help: "Odour in the room, bound by the felt. Same as 9." },
+    { id: "ctrlResL", type: "chip", label: "0 Lanolin", default: false, param: "resL", help: "Bacteria in the room, held back by the felt. Same as 0." },
+
     // Colour
     { id: "ctrlPal", type: "select", label: "Wool", default: "undyed", param: "pal", after: "palette",
       options: [["undyed", "Undyed"], ["indigo", "Indigo (blue)"], ["madder", "Madder (red)"], ["weld", "Weld (yellow)"], ["onion", "Onion skin (amber)"], ["walnut", "Walnut (brown)"], ["cochineal", "Cochineal (crimson)"], ["lichen", "Lichen (orchil violet)"], ["logwood", "Logwood (purple)"], ["oakgall", "Oak gall and iron (grey)"], ["fleece", "Fleece (light ground)"]] },
@@ -70,8 +74,8 @@
       { section: "Felting stages", items: [{ widget: "stages" },
         { note: "The stages follow wet felting. How each maps to movement is a first guess, to test with Agnete." }] },
       { section: "Free modes", items: [{ widget: "free" }] },
-      { section: "Resistance", items: [{ widget: "resist" },
-        { note: "Wool resisting the room around it. Keratin binds odour; Lanolin holds back bacteria, which multiply in open air but not inside the felt." }] },
+      { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL"] },
+        { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. The Info panel (D) shows the % of the start still in the air." }] },
       { section: "Process", items: ["ctrlAuto", "ctrlStageSec", "ctrlKeep", "ctrlFade", "ctrlDens"] },
     ] },
     { tab: "colour", label: "Colour", icon: "palette", blocks: [
@@ -302,8 +306,6 @@
         return MODE_BTN([["card", "1 Card", "tune"], ["lay", "2 Lay out", "layers"], ["wet", "3 Wet", "blur_on"], ["rub", "4 Rub", "scatter_plot"], ["full", "5 Full", "contrast"]]);
       case "free":
         return MODE_BTN([["fibres", "6 Fibres", "gradient"], ["felt", "7 Felt", "scatter_plot"], ["field", "8 Field", "blur_on"]]);
-      case "resist":
-        return MODE_BTN([["keratin", "9 Keratin", "contrast"], ["lanolin", "0 Lanolin", "scatter_plot"]]);
       case "camera":
         return (
           `<div class="cp-btns"><button type="button" class="cp-btn" id="cpCamera" title="Track your body and hands with this device's camera. Same as V">Camera on / off</button></div>` +
@@ -337,7 +339,7 @@
         return (
           `<dl class="cp-keys">` +
           [["V", "Camera on / off"], ["Z", "Zoom 1× / 2× / 4×"], ["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
-            ["F", "Fullscreen"], ["D", "Info panel"], ["1–9, 0", "Stages and modes"]]
+            ["F", "Fullscreen"], ["D", "Info panel"], ["1–8", "Stages and modes"], ["9, 0", "Keratin, Lanolin on / off"]]
             .map(([k, l]) => `<dt><kbd>${k}</kbd></dt><dd>${l}</dd>`).join("") +
           `</dl>`
         );
