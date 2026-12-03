@@ -306,7 +306,17 @@ function flock(sp,pp){
  flDraw={loose,cols:[[P[3],.32],[P[2],.42],[P[1],.55]]};
 }
 /* ---------- felting stages ---------- */
-const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],flock:['Flock','Free mode: loose fibres herd round the body, scatter from gestures, follow the lead hand, then settle and mat.']};
+const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],flock:['Flock','Explore: loose fibres herd round the body, scatter from gestures, follow the lead hand, then settle and mat.'],
+ staple:['Staple','Explore: smooth movement draws out long fibre; jerky movement leaves short tufts.'],
+ crimp:['Crimp','Explore: the wave in wool; the slower the movement, the tighter the kink.'],
+ carding:['Carding','Explore: sweeps comb loose fibre into parallel drifts.'],
+ batt:['Batt','Explore: steady movement lays soft translucent sheets of roving.'],
+ agitate:['Agitation','Explore: vigorous shaking knots the fibre fastest.'],
+ fulling:['Fulling','Explore: gestures that keep returning to one spot draw the felt in and shrink it.'],
+ migrate:['Migration','Explore: each part of the body lays its own dye, and movement bleeds them together.'],
+ nuno:['Nuno','Explore: the body outline is a fine cloth; drifting fibres that touch it grip.'],
+ resist:['Resist','Explore: a held pose blocks felting, leaving a void.'],
+ sheep:['Sheep','Explore: tupping, lambing, growing and shearing; the cycle clears and begins again.']};
 const PROC=['card','lay','wet','rub','full'];
 const hexA=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
 function card(sp,pp,grp){
@@ -522,7 +532,107 @@ function drawOdour(){
   const cx=Math.cos(o.a)*1.3*dpr,cy=Math.sin(o.a)*1.3*dpr;rods.moveTo(o.x-cx,o.y-cy);rods.lineTo(o.x+cx,o.y+cy)}
  ox.globalAlpha=.5;ox.strokeStyle='#9c8494';ox.lineCap='round';ox.lineWidth=1.2*dpr;ox.stroke(rods);ox.lineCap='butt';ox.globalAlpha=1;
 }
-const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,flock};
+/* ---------- explore: further readings of wool and felting ---------- */
+/* Shared joint state: speed, jerk (change of velocity) and how long each joint has been held still. */
+let MP=null,JS={v:[],j:[],h:[],vx:[],vy:[]};
+function joints(sp,pp){
+ const n=sp.length;for(const k in JS)if(JS[k].length!==n)JS[k]=new Array(n).fill(0);
+ for(let i=0;i<n;i++){const a=pp&&pp[i],b=sp[i];let vx=0,vy=0;if(a&&ok(a,b)){vx=(b[0]-a[0])/dpr;vy=(b[1]-a[1])/dpr}
+  JS.j[i]=JS.j[i]*.8+Math.hypot(vx-JS.vx[i],vy-JS.vy[i])*.2;JS.vx[i]=vx;JS.vy[i]=vy;const v=Math.hypot(vx,vy);JS.v[i]=v;JS.h[i]=v<.6?JS.h[i]+1:0}
+}
+const fibre=(path,x,y,a,len,k)=>{const c=Math.cos(a),s=Math.sin(a);path.moveTo(x-c*len,y-s*len);path.quadraticCurveTo(x-s*len*k,y+c*len*k,x+c*len,y+s*len)};
+const strokeG=(paths,al,lw)=>{const P=dye();ax.lineWidth=lw*dpr;ax.globalAlpha=al;paths.forEach((pa,g)=>{ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1};
+const G4=()=>[0,1,2,3].map(()=>new Path2D());
+/* Staple: the length of a fibre. Smooth, flowing movement draws out long staple; jerky movement leaves short, jittery tufts. */
+function staple(sp,pp,grp){joints(sp,pp);if(!pp)return;const g4=G4();
+ for(let i=0;i<sp.length;i++){const v=JS.v[i];if(v<.4)continue;const b=sp[i],sm=1/(1+JS.j[i]*.8),a=Math.atan2(JS.vy[i],JS.vx[i]),n=Math.min(4,1+v*S.dens*.4);
+  for(let k=0;k<n;k++){const x=b[0]+(Math.random()-.5)*14*dpr,y=b[1]+(Math.random()-.5)*14*dpr;
+   if(Math.random()<sm)fibre(g4[grp[i]],x,y,a+(Math.random()-.5)*.3,(8+v*4*sm)*dpr,.15+Math.random()*.2);
+   else fibre(g4[grp[i]],x,y,Math.random()*TAU,(1.5+Math.random()*2.5)*dpr,.8)}}
+ strokeG(g4,.22,.6)}
+/* Crimp: the natural wave in wool. As movement slows, the fibre it lays kinks more tightly. */
+function crimp(sp,pp,grp){joints(sp,pp);if(!pp)return;const g4=G4();
+ for(let i=0;i<sp.length;i++){const a=pp[i],b=sp[i];if(!ok(a,b))continue;const v=JS.v[i];if(v<.25)continue;
+  const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,amp=Math.min(4,1/(v*.3+.2))*dpr,f=(8+22/(v+.5));
+  for(let r=0;r<2;r++){const o=(Math.random()-.5)*16*dpr,ph=Math.random()*TAU,pa=g4[grp[i]];
+   const ex=dx*3,ey=dy*3;if(Math.random()>.35)continue;for(let s=0;s<=40;s++){const t=s/40,w=Math.sin(ph+t*f)*amp,x=a[0]-ex*.5+ex*t+nx*(o+w),y=a[1]-ey*.5+ey*t+ny*(o+w);s?pa.lineTo(x,y):pa.moveTo(x,y)}}}
+ strokeG(g4,.1,.5)}
+/* Carding: sweeps comb loose fibre into parallel drifts. Every patch of the room holds a direction; a
+   sweep through it turns the fibres there to lie with the stroke, and combed patches show as drifts. */
+let CO=null,CS=null;
+function carding(sp,pp){joints(sp,pp);const n=cols*rows;if(!CO||CO.length!==n){CO=new Float32Array(n).map(()=>Math.random()*Math.PI);CS=new Float32Array(n)}
+ for(let i=0;i<sp.length;i++){const v=JS.v[i];if(v<1.5)continue;const th=Math.atan2(JS.vy[i],JS.vx[i]),cx=sp[i][0]/cell|0,cy=sp[i][1]/cell|0;
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=cols||y>=rows)continue;const c=y*cols+x,w=Math.min(1,v*.06)*Math.exp(-(dx*dx+dy*dy)/3);
+   let d=th-CO[c];d=Math.atan2(Math.sin(2*d),Math.cos(2*d))/2;CO[c]+=d*w;CS[c]=Math.min(1,CS[c]+w*.3)}}
+ const P=dye(),pa=[new Path2D(),new Path2D()],m=80+S.dens*220;
+ for(let k=0;k<m;k++){const c=Math.random()*n|0;if(CS[c]<.05)continue;const x=(c%cols+Math.random())*cell,y=((c/cols|0)+Math.random())*cell,l=(10+CS[c]*26)*dpr,a=CO[c]+(Math.random()-.5)*.1*(1.2-CS[c]);
+  const q=pa[CS[c]>.5?1:0];q.moveTo(x-Math.cos(a)*l,y-Math.sin(a)*l);q.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);CS[c]*=.999}
+ ax.lineWidth=.5*dpr;ax.globalAlpha=.08;ax.strokeStyle=P[3];ax.stroke(pa[0]);ax.globalAlpha=.14;ax.strokeStyle=P[1];ax.stroke(pa[1]);ax.globalAlpha=1}
+/* Batt: steady, even movement lays soft sheets of roving, like batts laid out on the table. The bones sweep
+   out translucent bands; uneven movement lays nothing. */
+function batt(sp,pp,grp){joints(sp,pp);if(!pp||!MP)return;const P=dye();
+ for(let i=0;i<MP.length&&i<sp.length;i++){const p=MP[i];if(p<0)continue;const a0=pp[p],a1=pp[i],b0=sp[p],b1=sp[i];if(!ok(a0,b0)||!ok(a1,b1))continue;
+  const v=(JS.v[i]+JS.v[p])/2,st=1/(1+(JS.j[i]+JS.j[p])*1.5);if(v<.4||st<.3)continue;
+  ax.globalAlpha=.07*st*(.5+S.dens);ax.fillStyle=P[grp[i]];ax.beginPath();ax.moveTo(a0[0],a0[1]);ax.lineTo(a1[0],a1[1]);ax.lineTo(b1[0],b1[1]);ax.lineTo(b0[0],b0[1]);ax.closePath();ax.fill()}
+ ax.globalAlpha=1}
+/* Agitation: vigorous shaking makes felt. The harder a joint shakes, the faster fibres knot where it is. */
+function agitate(sp,pp,grp){joints(sp,pp);if(!pp)return;const g4=G4();
+ for(let i=0;i<sp.length;i++){const j=JS.j[i]*8+Math.max(0,JS.v[i]-.8)*.6;if(j<.2)continue;const b=sp[i],n=Math.min(10,j*S.dens*3);
+  for(let k=0;k<n;k++){const r=(4+Math.random()*10+j*2)*dpr,q=Math.random()*TAU,x=b[0]+Math.cos(q)*r,y=b[1]+Math.sin(q)*r,pa=g4[grp[i]];
+   let a=Math.random()*TAU,px=x,py=y;if(Math.random()>.5)continue;pa.moveTo(px,py);for(let s=0;s<5;s++){a+=(Math.random()-.5)*2.4;px+=Math.cos(a)*1.6*dpr;py+=Math.sin(a)*1.6*dpr;pa.lineTo(px,py)}
+   if(DN&&DN.length===cols*rows)DN[cellAt(x,y)]+=.02}}
+ strokeG(g4,.18,.55)}
+/* Fulling: working the same spot again and again tightens it. Where gestures keep returning, the felt there
+   draws in and shrinks towards the spot. */
+let VI=null,vf=0;
+function fulling(sp,pp,grp){joints(sp,pp);const n=cols*rows;if(!VI||VI.length!==n)VI=new Float32Array(n);
+ for(let i=0;i<n;i++)VI[i]*=.995;
+ for(let i=0;i<sp.length;i++)if(JS.v[i]>.8)VI[cellAt(sp[i][0],sp[i][1])]+=JS.v[i]*.05;
+ feltMode(sp,pp,grp,.6);
+ if(++vf%3)return;let m=0,c=-1;for(let i=0;i<n;i++)if(VI[i]>m){m=VI[i];c=i}if(m<2)return;
+ const x=(c%cols+.5)*cell,y=((c/cols|0)+.5)*cell,r=Math.min(220,60+m*6)*dpr,k=1-Math.min(.012,m*.0006);
+ if(tmp.width!==W||tmp.height!==H){tmp.width=W;tmp.height=H}const t=tmp.getContext('2d');t.clearRect(0,0,W,H);t.drawImage(art,0,0);
+ ax.save();ax.beginPath();ax.arc(x,y,r,0,TAU);ax.clip();ax.setTransform(k,0,0,k,x*(1-k),y*(1-k));ax.drawImage(tmp,0,0);ax.restore()}
+/* Migration: dyed fibres travel. Each part of the body lays its own colour, and movement carries colour into
+   colour so neighbouring dyes bleed together. */
+let mf=0;
+function migrate(sp,pp,grp){joints(sp,pp);const P=dye();
+ for(let i=0;i<sp.length;i++){const v=JS.v[i];if(v<.5)continue;const b=sp[i],r=Math.min(60,10+v*3)*dpr,g=ax.createRadialGradient(b[0],b[1],0,b[0],b[1],r);
+  g.addColorStop(0,hexA(P[grp[i]],.05+Math.min(.06,v*.006)));g.addColorStop(1,hexA(P[grp[i]],0));ax.fillStyle=g;ax.fillRect(b[0]-r,b[1]-r,2*r,2*r)}
+ if(++mf%6)return;let vx=0,vy=0;for(let i=0;i<sp.length;i++){vx+=JS.vx[i];vy+=JS.vy[i]}vx/=sp.length||1;vy/=sp.length||1;
+ if(tmp.width!==W||tmp.height!==H){tmp.width=W;tmp.height=H}const t=tmp.getContext('2d');t.globalAlpha=1;t.drawImage(art,0,0);
+ const o=1.5*dpr,sx=Math.max(-1,Math.min(1,vx*.3))*dpr,sy=Math.max(-1,Math.min(1,vy*.3))*dpr;ax.globalAlpha=.12;for(const [dx,dy] of [[o,0],[-o,0],[0,o],[0,-o]])ax.drawImage(tmp,dx+sx,dy+sy);ax.filter='none';ax.globalAlpha=1}
+/* Nuno: felting loose wool through a fine open cloth. The body's outline is the gauze; drifting fibres that
+   touch it are caught and grip, so the felt grows along the cloth. */
+let NF=[];
+function nuno(sp,pp,grp){joints(sp,pp);if(!MP)return;const P=dye(),N=300+S.dens*700;
+ while(NF.length<N)NF.push({x:Math.random()*W,y:Math.random()*H,a:Math.random()*TAU});
+ const gauze=new Path2D(),caught=G4(),R=(10+S.dens*8)*dpr,segs=[];
+ for(let i=0;i<MP.length&&i<sp.length;i++){const p=MP[i];if(p<0||!ok(sp[p],sp[i]))continue;segs.push([sp[p],sp[i],grp[i]]);gauze.moveTo(sp[p][0],sp[p][1]);gauze.lineTo(sp[i][0],sp[i][1])}
+ for(const f of NF){f.a+=(Math.random()-.5)*.4;f.x+=Math.cos(f.a)*1.4*dpr;f.y+=Math.sin(f.a)*1.4*dpr;
+  if(f.x<0||f.x>W||f.y<0||f.y>H){f.x=Math.random()*W;f.y=Math.random()*H;continue}
+  for(const [a,b,g] of segs){const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((f.x-a[0])*dx+(f.y-a[1])*dy)/l2)),qx=a[0]+dx*t-f.x,qy=a[1]+dy*t-f.y;
+   if(qx*qx+qy*qy<R*R){fibre(caught[g],f.x,f.y,Math.atan2(dy,dx)+(Math.random()-.5)*1.6,(3+Math.random()*5)*dpr,.5);f.x=Math.random()*W;f.y=Math.random()*H;break}}}
+ ax.lineWidth=.4*dpr;ax.globalAlpha=.05;ax.strokeStyle=P[3];ax.stroke(gauze);ax.globalAlpha=1;strokeG(caught,.3,.6)}
+/* Resist: in felting a resist is a sheet that stops fibres joining, leaving a pocket or hole. Here a held pose
+   is the resist: wherever a joint is kept still, felting is blocked and a void opens there. */
+function resist(sp,pp,grp){joints(sp,pp);feltMode(sp,pp,grp);const bg=PAL[S.pal].bg;
+ for(let i=0;i<sp.length;i++){const h=JS.h[i];if(h<40)continue;const b=sp[i],r=Math.min(70,10+(h-40)*.25)*dpr,g=ax.createRadialGradient(b[0],b[1],r*.3,b[0],b[1],r);
+  g.addColorStop(0,hexA(bg,.18));g.addColorStop(1,hexA(bg,0));ax.fillStyle=g;ax.fillRect(b[0]-r,b[1]-r,2*r,2*r);
+  for(let k=parts.length-1;k>=0&&k>parts.length-400;k--){const p=parts[k];if((p.x-b[0])**2+(p.y-b[1])**2<r*r*.5)p.l=0}}}
+/* Sheep cycle: the year that frames the wool. Tupping, two flocks meet; lambing, new fleece is born at the body;
+   growing, the fleece lengthens; shearing, a blade passes and the piece is cleared to begin again. */
+const SHEEP=[['Tupping',10],['Lambing',10],['Growing',16],['Shearing',6]];let shT=0,shB=[];
+function sheep(sp,pp,grp){joints(sp,pp);if(!sp.length)return;const dt=1/60*S.speed;shT=(shT+dt)%46;
+ let t=shT,ph=0;while(t>SHEEP[ph][1]){t-=SHEEP[ph][1];ph++}const u=t/SHEEP[ph][1];STAGES.sheep[0]='Sheep · '+SHEEP[ph][0];
+ let cx=0,cy=0;for(const p of sp){cx+=p[0];cy+=p[1]}cx/=sp.length;cy/=sp.length;const g4=G4();
+ if(ph===0){for(let k=0;k<6;k++){const side=k%2?1:-1,x=cx+side*(1-u)*W*.35+(Math.random()-.5)*60*dpr,y=cy+(Math.random()-.5)*160*dpr;fibre(g4[k%2?1:2],x,y,Math.random()*TAU,3*dpr,.8)}strokeG(g4,.2,.6)}
+ else if(ph===1){for(let k=0;k<4;k++){const b=sp[Math.random()*sp.length|0],x=b[0]+(Math.random()-.5)*30*dpr,y=b[1]+(Math.random()-.5)*30*dpr;fibre(g4[3],x,y,Math.random()*TAU,(1.5+Math.random()*2)*dpr,.9)}strokeG(g4,.35,.7);feltMode(sp,pp,grp,.4)}
+ else if(ph===2)feltMode(sp,pp,grp,.6+u*1.4);
+ else{const x0=W*Math.max(0,u-.08),x1=W*Math.min(1,u+.02);ax.globalAlpha=.5;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(x0,0,x1-x0,H);ax.globalAlpha=1;
+  if(u>.97){parts=[];if(DN)DN.fill(0)}}}
+const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,flock,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep};
+const EXPLORE=['flock','staple','crimp','carding','batt','agitate','fulling','migrate','nuno','resist','sheep'];
 
 /* ---------- overlay ---------- */
 let lastF=null;
@@ -561,7 +671,7 @@ function loop(now){
   updHem(disp[F.root],F.heading);
   const sp=disp.concat(hem.map(h=>h.p)).map(proj),grp=F.group.concat(hem.map(()=>3));
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
-  MODES[S.mode](sp,prevS,grp);
+  MP=F.parent;MODES[S.mode](sp,prevS,grp);
   if(S.resK||S.resL||S.resW||S.resS)layDN(sp,prevS);
   if(S.resS)sound(sp,prevS);
   if(S.resK||S.resL)airStep(sp,prevS,S.resK,S.resL);else if(OD.length)OD=[];
@@ -585,7 +695,7 @@ const AFTER={
  palette(){dyeK=null;stage.style.background=PAL[S.pal].bg;clearArt()},
  cycle(){cyT=0;if(!S.cycle)dyeK=null},
  source(){if(S.src==='camera'){if(!CAM.on)startCamera();return}if(CAM.on)stopCamera();if(S.src==='bvh'&&!B){msg('Load a BVH file first. Showing the performer until then.');setSrc('perform')}else if(S.src==='live'&&!live){msg('No live feed yet: a relay has to call felt.push(). Showing the performer until then.');setSrc('perform')}else setSrc(S.src)},
- clear(){clearArt();prevS=null;fp=[];FL=[]},
+ clear(){clearArt();prevS=null;fp=[];FL=[];NF=[];CO=null;VI=null;shT=0},
  sound(){S.resS?audioOn():audioOff()},
  campv(){camPreview()}
 };
@@ -668,7 +778,7 @@ addEventListener('keydown',e=>{
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
  else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
- else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g'){stT=0;setMode('flock')}
+ else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g'){stT=0;setMode('flock')}else if(k==='e'){stT=0;setMode(EXPLORE[(EXPLORE.indexOf(S.mode)+1)%EXPLORE.length])}
 });
 
 /* Mouse wheel over the picture zooms too. */
