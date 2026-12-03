@@ -250,8 +250,63 @@ function field(sp,pp){
   const g=m<.6?3:m<1.5?2:m<3?1:0;paths[g].moveTo(x0,y0);paths[g].lineTo(p.x,p.y)}
  ax.lineWidth=.8*dpr;paths.forEach((pa,g)=>{ax.globalAlpha=g===3?.05:.25;ax.strokeStyle=P[g];ax.stroke(pa)});ax.globalAlpha=1;
 }
+/* Flock: loose short fibres herd round the body like sheep. They drift together while the body
+   is still, scatter from a big gesture, run with smooth movement and tumble with jerky movement,
+   follow a leading hand a little behind it, then settle and mat into felt where they come to rest.
+   Colour only shows how settled a fibre is: pale while loose, the full dye once it has matted. */
+let flDraw=null;function drawFlock(){if(!flDraw||S.mode!=='flock')return;
+ ox.lineWidth=.8*dpr;ox.lineCap='round';flDraw.cols.forEach(([col,al],g)=>{ox.globalAlpha=al;ox.strokeStyle=col;ox.stroke(flDraw.loose[g])});ox.globalAlpha=1;ox.lineCap='butt'}
+let FL=[],flE=0,flJ=0,flLead=-1,flL=null,flPrevV=0;
+function flock(sp,pp){
+ const N=260+Math.round(S.dens*560),wrap=S.proj==='wrap';
+ const spawn=(edge)=>{const y=H*(.15+Math.random()*.75),x=edge?(Math.random()<.5?-10:W+10):Math.random()*W;
+  const q=Math.random()*TAU,rr=Math.sqrt(Math.random());return {x,y:edge?y:Math.random()*H,vx:0,vy:0,s:0,a:Math.random()*TAU,c:.6+Math.random()*.8,o:Math.random()*TAU,hx:Math.cos(q)*rr,hy:Math.sin(q)*rr}};
+ while(FL.length<N)FL.push(spawn(false));if(FL.length>N)FL.length=N;
+ if(!sp.length)return;
+ // the body: where it is, how much it is moving, how jerky, and which hand is leading
+ let cx=0,cy=0,E=0,best=-1,bv=0,y0=1e9,y1=-1e9;const sv=[];
+ for(let i=0;i<sp.length;i++){cx+=sp[i][0];cy+=sp[i][1];let v=0;if(pp&&pp[i]&&ok(pp[i],sp[i]))v=Math.hypot(sp[i][0]-pp[i][0],sp[i][1]-pp[i][1])/dpr;sv.push(v);E+=v;y0=Math.min(y0,sp[i][1]);y1=Math.max(y1,sp[i][1]);if(v>bv){bv=v;best=i}}
+ cx/=sp.length;cy/=sp.length;E/=sp.length;
+ flJ=flJ*.92+Math.abs(E-flPrevV)*.08;flPrevV=E;flE=flE*.93+E*.07;
+ if(best>=0&&(flLead<0||!sv[flLead]||bv>sv[flLead]*1.6))flLead=best;
+ const lead=sp[flLead]||[cx,cy];if(!flL)flL=[lead[0],lead[1]];
+ flL[0]+=(lead[0]-flL[0])*.035;flL[1]+=(lead[1]-flL[1])*.035; // the flock follows a little behind
+ const pull=Math.min(1,flE/3),tx=cx+(flL[0]-cx)*pull,ty=cy+(flL[1]-cy)*pull,bh=Math.max(120*dpr,y1-y0)*.62;
+ // neighbours through the grid: average heading and crowding per cell
+ const n=cols*rows,AX=new Float32Array(n),AY=new Float32Array(n),CN=new Float32Array(n);
+ for(const f of FL){const c=cellAt(f.x,f.y);AX[c]+=f.vx;AY[c]+=f.vy;CN[c]++}
+ const P=dye(),loose=[new Path2D(),new Path2D(),new Path2D()],mat=new Path2D(),jit=Math.min(1,flJ*1.5),r0=110*dpr;
+ const curl=(path,f,len)=>{const ca=Math.cos(f.a),sa=Math.sin(f.a),k=f.c;path.moveTo(f.x-ca*len,f.y-sa*len);
+  path.quadraticCurveTo(f.x-sa*len*k,f.y+ca*len*k,f.x+ca*len,f.y+sa*len)};
+ for(const f of FL){
+  const c=cellAt(f.x,f.y);let dx=tx+f.hx*bh*.55-f.x,dy=ty+f.hy*bh-f.y; // each fibre keeps its own place in the herd round the body
+ if(wrap&&Math.abs(dx)>W/2)dx-=Math.sign(dx)*W;
+  const d=Math.hypot(dx,dy)||1,still=1-Math.min(1,flE/2.5);
+  // cohesion: a gentle pull to the herd, firmer when the body is still
+  const co=(.006+.018*still)*Math.min(1,d/r0);let ax_=dx/d*co*dpr*6,ay_=dy/d*co*dpr*6;
+  // alignment with neighbours, which smooth movement strengthens
+  if(CN[c]>1){ax_+=(AX[c]/CN[c]-f.vx)*.05*(1-jit);ay_+=(AY[c]/CN[c]-f.vy)*.05*(1-jit)}
+  // crowding pushes apart a little, so the herd keeps some air in it
+  if(CN[c]>6){ax_+=(Math.random()-.5)*.08*CN[c]/6;ay_+=(Math.random()-.5)*.08*CN[c]/6}
+  // a moving joint startles fibres near it: the faster the gesture, the wider the scatter
+  for(let i=0;i<sp.length;i++){const v=sv[i];if(v<1.2)continue;let jx=f.x-sp[i][0],jy=f.y-sp[i][1];if(wrap&&Math.abs(jx)>W/2)jx-=Math.sign(jx)*W;
+   const R=(20+v*9)*dpr,q=jx*jx+jy*jy;if(q<R*R){const m=Math.sqrt(q)||1,k=(1-m/R)*Math.min(v,14)*.05;ax_+=jx/m*k;ay_+=jy/m*k;f.s*=.97}}
+  // jerky movement tumbles them
+  f.a+=(Math.random()-.5)*(.02+jit*.25);
+  ax_+=Math.cos(f.o+T*.7)*.01*(1+jit*4);ay_+=Math.sin(f.o*1.3+T*.6)*.01*(1+jit*4);
+  f.vx=(f.vx+ax_)*.95;f.vy=(f.vy+ay_)*.95;const m=Math.hypot(f.vx,f.vy),lim=2.4;if(m>lim){f.vx*=lim/m;f.vy*=lim/m}
+  f.x+=f.vx*dpr;f.y+=f.vy*dpr;
+  if(wrap)f.x=(f.x+W)%W;else if(f.x<-20||f.x>W+20){Object.assign(f,spawn(true));continue}
+  if(f.y<-20||f.y>H+20){Object.assign(f,spawn(true));continue}
+  // settling: slow, crowded fibres come to rest and begin to mat
+  const calm=m<.35&&CN[c]>1;f.s=Math.min(1.2,Math.max(0,f.s+(calm?.0012+.0004*Math.min(CN[c],12):-.0012)));
+  if(f.s>=1){curl(mat,f,(3+Math.random()*4)*dpr);if(DN&&DN.length===n)DN[c]+=.15;Object.assign(f,spawn(true));continue}
+  curl(loose[f.s<.33?0:f.s<.66?1:2],f,3.2*dpr)}
+ ax.lineWidth=.7*dpr;ax.globalAlpha=.32;ax.strokeStyle=P[1];ax.stroke(mat);ax.globalAlpha=1;
+ flDraw={loose,cols:[[P[3],.32],[P[2],.42],[P[1],.55]]};
+}
 /* ---------- felting stages ---------- */
-const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.']};
+const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],flock:['Flock','Free mode: loose fibres herd round the body, scatter from gestures, follow the lead hand, then settle and mat.']};
 const PROC=['card','lay','wet','rub','full'];
 const hexA=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
 function card(sp,pp,grp){
@@ -467,12 +522,12 @@ function drawOdour(){
   const cx=Math.cos(o.a)*1.3*dpr,cy=Math.sin(o.a)*1.3*dpr;rods.moveTo(o.x-cx,o.y-cy);rods.lineTo(o.x+cx,o.y+cy)}
  ox.globalAlpha=.5;ox.strokeStyle='#9c8494';ox.lineCap='round';ox.lineWidth=1.2*dpr;ox.stroke(rods);ox.lineCap='butt';ox.globalAlpha=1;
 }
-const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field};
+const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,flock};
 
 /* ---------- overlay ---------- */
 let lastF=null;
 function overlay(){
- ox.clearRect(0,0,W,H);drawOdour();drawRain();if(!S.skel||!lastF)return;
+ ox.clearRect(0,0,W,H);drawFlock();drawOdour();drawRain();if(!S.skel||!lastF)return;
  const{F,sp}=lastF,P=dye(),n=F.pts.length;
  ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
  for(let i=0;i<n;i++){const j=F.parent[i];if(j>=0&&ok(sp[i],sp[j])){ox.moveTo(sp[j][0],sp[j][1]);ox.lineTo(sp[i][0],sp[i][1])}}
@@ -530,13 +585,13 @@ const AFTER={
  palette(){dyeK=null;stage.style.background=PAL[S.pal].bg;clearArt()},
  cycle(){cyT=0;if(!S.cycle)dyeK=null},
  source(){if(S.src==='camera'){if(!CAM.on)startCamera();return}if(CAM.on)stopCamera();if(S.src==='bvh'&&!B){msg('Load a BVH file first. Showing the performer until then.');setSrc('perform')}else if(S.src==='live'&&!live){msg('No live feed yet: a relay has to call felt.push(). Showing the performer until then.');setSrc('perform')}else setSrc(S.src)},
- clear(){clearArt();prevS=null;fp=[]},
+ clear(){clearArt();prevS=null;fp=[];FL=[]},
  sound(){S.resS?audioOn():audioOff()},
  campv(){camPreview()}
 };
 function onPanel(e){const s=FS.byId[e.target.id];readAll();updVals();if(s&&s.after&&e.type==='change')AFTER[s.after]()}
 panel.addEventListener('input',onPanel);panel.addEventListener('change',onPanel);
-function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0]}
+function setMode(m){S.mode=m;fp=[];FL=[];flL=null;panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0]}
 function setSrc(v){S.src=v;const el=$('#ctrlSource');if(el)el.value=v;disp=null;prevS=null}
 panel.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){stT=0;setMode(b.dataset.mode)}});
 const clearAll=()=>AFTER.clear();
@@ -613,7 +668,7 @@ addEventListener('keydown',e=>{
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
  else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
- else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}
+ else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g'){stT=0;setMode('flock')}
 });
 
 /* Mouse wheel over the picture zooms too. */
