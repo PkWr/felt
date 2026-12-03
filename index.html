@@ -50,7 +50,7 @@
       </div>
     </div>
     <!-- Version: the one place it is set; app.js reads it for the Info panel. Bump it with each changelog entry. -->
-    <a class="start-version" id="feltVersion" href="https://github.com/PkWr/felt" title="Source">v0.25</a>
+    <a class="start-version" id="feltVersion" href="https://github.com/PkWr/felt" title="Source">v0.26</a>
     <!-- Side strip, as on pkwr.github.io/projects: yellow, "Felt · About"
          set sideways. Rolling over (or clicking / tapping) it slides the
          About panel out; its text is read from about.html (one copy). -->
@@ -106,8 +106,20 @@
       (function () {
         var inner = btn.querySelector(".start-scroll-inner"), loop = inner.querySelector(".start-loop");
         var copy = loop.cloneNode(true); copy.setAttribute("aria-hidden", "true"); inner.appendChild(copy);
-        function speed() { var sz = parseFloat(getComputedStyle(btn).fontSize) || 16; inner.style.animationDuration = Math.max(120, loop.offsetHeight / (sz * 0.25)) + "s"; }
-        speed(); window.addEventListener("resize", speed);
+        // It drifts upwards on its own and can also be scrolled by hand (wheel, trackpad, touch, arrow keys);
+        // the drift pauses for a few seconds after a hand scroll.
+        var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches, until = 0, acc = 0, last = 0;
+        ["wheel", "touchstart", "touchmove"].forEach(function (ev) { btn.addEventListener(ev, function () { until = performance.now() + 4000; }, { passive: true }); });
+        btn.addEventListener("keydown", function (e) { if (/Arrow|Page|Home|End/.test(e.key)) until = performance.now() + 4000; });
+        function tick(t) {
+          if (!root.classList.contains("show-start")) return;
+          var dt = last ? Math.min(.1, (t - last) / 1000) : 0; last = t;
+          var half = loop.offsetHeight;
+          if (!reduce && t > until) { acc += (parseFloat(getComputedStyle(btn).fontSize) || 16) * .9 * dt; var px = Math.floor(acc); if (px) { acc -= px; btn.scrollTop += px; } }
+          if (btn.scrollTop >= half) btn.scrollTop -= half; // seamless loop: the copy is the same as the start
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
       })();
       var drawerWasOpen = false;
       btn.addEventListener("pointerdown", function () { drawerWasOpen = document.getElementById("startDrawer").classList.contains("is-open"); }, true);
