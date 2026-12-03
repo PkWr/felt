@@ -254,7 +254,7 @@ function field(sp,pp){
    is still, scatter from a big gesture, run with smooth movement and tumble with jerky movement,
    follow a leading hand a little behind it, then settle and mat into felt where they come to rest.
    Colour only shows how settled a fibre is: pale while loose, the full dye once it has matted. */
-let flDraw=null;function drawFlock(){if(!flDraw||S.mode!=='flock')return;
+let flDraw=null;function drawFlock(){if(!flDraw||!S.flk)return;
  ox.lineWidth=.8*dpr;ox.lineCap='round';flDraw.cols.forEach(([col,al],g)=>{ox.globalAlpha=al;ox.strokeStyle=col;ox.stroke(flDraw.loose[g])});ox.globalAlpha=1;ox.lineCap='butt'}
 let FL=[],flE=0,flJ=0,flLead=-1,flL=null,flPrevV=0;
 function flock(sp,pp){
@@ -306,8 +306,7 @@ function flock(sp,pp){
  flDraw={loose,cols:[[P[3],.32],[P[2],.42],[P[1],.55]]};
 }
 /* ---------- felting stages ---------- */
-const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'],flock:['Flock','Explore: loose fibres herd round the body, scatter from gestures, follow the lead hand, then settle and mat.'],
- staple:['Staple','Explore: smooth movement draws out long fibre; jerky movement leaves short tufts.'],
+const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'], staple:['Staple','Explore: smooth movement draws out long fibre; jerky movement leaves short tufts.'],
  crimp:['Crimp','Explore: the wave in wool; the slower the movement, the tighter the kink.'],
  carding:['Carding','Explore: sweeps comb loose fibre into parallel drifts.'],
  batt:['Batt','Explore: steady movement lays soft translucent sheets of roving.'],
@@ -631,8 +630,8 @@ function sheep(sp,pp,grp){joints(sp,pp);if(!sp.length)return;const dt=1/60*S.spe
  else if(ph===2)feltMode(sp,pp,grp,.6+u*1.4);
  else{const x0=W*Math.max(0,u-.08),x1=W*Math.min(1,u+.02);ax.globalAlpha=.5;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(x0,0,x1-x0,H);ax.globalAlpha=1;
   if(u>.97){parts=[];if(DN)DN.fill(0)}}}
-const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,flock,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep};
-const EXPLORE=['flock','staple','crimp','carding','batt','agitate','fulling','migrate','nuno','resist','sheep'];
+const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep};
+const EXPLORE=['staple','crimp','carding','batt','agitate','fulling','migrate','nuno','resist','sheep'];
 
 /* ---------- overlay ---------- */
 let lastF=null;
@@ -675,6 +674,7 @@ function loop(now){
   if(S.resK||S.resL||S.resW||S.resS)layDN(sp,prevS);
   if(S.resS)sound(sp,prevS);
   if(S.resK||S.resL)airStep(sp,prevS,S.resK,S.resL);else if(OD.length)OD=[];
+  if(S.flk)flock(sp,prevS);else if(FL.length){FL=[];flL=null}
   if(S.resW)rain();else if(WD.length)WD=[];
   prevS=sp;lastF={F:{pts:disp,parent:F.parent},sp};zoomTo(sp[0]);
   frames++;if((infoT-=raw)<0){infoT=.25;info(F)}
@@ -701,7 +701,7 @@ const AFTER={
 };
 function onPanel(e){const s=FS.byId[e.target.id];readAll();updVals();if(s&&s.after&&e.type==='change')AFTER[s.after]()}
 panel.addEventListener('input',onPanel);panel.addEventListener('change',onPanel);
-function setMode(m){S.mode=m;fp=[];FL=[];flL=null;panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0]}
+function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0]}
 function setSrc(v){S.src=v;const el=$('#ctrlSource');if(el)el.value=v;disp=null;prevS=null}
 panel.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){stT=0;setMode(b.dataset.mode)}});
 const clearAll=()=>AFTER.clear();
@@ -729,7 +729,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
- $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
@@ -778,7 +778,7 @@ addEventListener('keydown',e=>{
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
  else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
- else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g'){stT=0;setMode('flock')}else if(k==='e'){stT=0;setMode(EXPLORE[(EXPLORE.indexOf(S.mode)+1)%EXPLORE.length])}
+ else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g')setInput('ctrlFlock',!S.flk);else if(k==='e'){stT=0;setMode(EXPLORE[(EXPLORE.indexOf(S.mode)+1)%EXPLORE.length])}
 });
 
 /* Mouse wheel over the picture zooms too. */
