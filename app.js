@@ -307,8 +307,8 @@ function overlay(){
  const{F,sp}=lastF,P=dye(),n=F.pts.length;
  ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
  for(let i=0;i<n;i++){const j=F.parent[i];if(j>=0&&ok(sp[i],sp[j])){ox.moveTo(sp[j][0],sp[j][1]);ox.lineTo(sp[i][0],sp[i][1])}}
- for(let k=0;k<HEM;k++){const a=sp[n+k],b=sp[n+(k+1)%HEM];if(ok(a,b)){ox.moveTo(a[0],a[1]);ox.lineTo(b[0],b[1])}}
- ox.stroke();sp.forEach(p=>{ox.beginPath();ox.arc(p[0],p[1],2.2*dpr,0,TAU);ox.fill()});
+ if(S.hemRing)for(let k=0;k<HEM;k++){const a=sp[n+k],b=sp[n+(k+1)%HEM];if(ok(a,b)){ox.moveTo(a[0],a[1]);ox.lineTo(b[0],b[1])}}
+ ox.stroke();(S.hemRing?sp:sp.slice(0,n)).forEach(p=>{ox.beginPath();ox.arc(p[0],p[1],2.2*dpr,0,TAU);ox.fill()});
  if(S.proj==='wrap'){ox.globalAlpha=.35;ox.font=`italic ${11*dpr}px 'IBM Plex Mono',monospace`;ox.lineWidth=dpr;ox.beginPath();
   const nW=PROFILE.walls||4;Array.from({length:nW+1},(_,i)=>Math.round(-180+i*360/nW)+'°').forEach((l,i)=>{const x=i*W/nW;ox.moveTo(x,0);ox.lineTo(x,8*dpr);ox.fillText(l,Math.min(W-30*dpr,Math.max(4*dpr,x+4*dpr)),20*dpr)});
   ox.moveTo(0,H/2);ox.lineTo(10*dpr,H/2);ox.stroke()}

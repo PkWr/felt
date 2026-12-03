@@ -53,6 +53,8 @@
     { id: "ctrlVfov", type: "range", label: "Vertical view", min: 30, max: 180, step: 1, default: 100, int: true, format: "degrees", param: "vfov",
       help: "How much of the vertical field the screen height shows in 360° wrap. Smaller = a larger figure." },
     { id: "ctrlSkel", type: "switch", label: "Show skeleton", default: true, param: "skel", help: "Same as K." },
+    { id: "ctrlHemRing", type: "switch", label: "Show hem ring", default: false, param: "hemRing",
+      help: "The ring of points hanging below the hips stands in for the robe's hem. Hidden or not, it still sheds fibre into the piece." },
   ];
 
   const byId = {};
@@ -76,7 +78,7 @@
       { section: "Robe and gesture", items: ["ctrlDrag", "ctrlSpread", "ctrlSpeed", "ctrlDist"] },
     ] },
     { tab: "show", label: "Show", icon: "slideshow", group: true, blocks: [
-      { section: "Room", items: ["ctrlProj", "ctrlDrift", "ctrlVfov", "ctrlSkel"] },
+      { section: "Room", items: ["ctrlProj", "ctrlDrift", "ctrlVfov", "ctrlSkel", "ctrlHemRing"] },
       { section: "Profile", items: [{ widget: "profile" }] },
       { section: "Output", items: [{ widget: "output" }] },
       { section: "Keys", items: [{ widget: "keys" }] },
