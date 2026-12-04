@@ -39,6 +39,10 @@
     { id: "ctrlCarve", type: "chip", label: "Carve back", default: false, param: "carve", help: "Once the canvas is felted past the threshold, the moving body and the robe's hem peel the felt back layer by layer (newest first, then older dyes, then the ground) until it falls 8 points below or 20 seconds pass." },
     { id: "ctrlCarveAt", showIf: "ctrlCarve", type: "range", label: "Carve above", min: 10, max: 100, step: 1, default: 70, int: true, format: "percent", param: "carveAt", help: "How much of the canvas must be felted before carving starts." },
     { id: "ctrlCarveRand", showIf: "ctrlCarve", type: "switch", label: "Random threshold", default: false, param: "carveRand", help: "Each time, carving starts at a new random level between 30% and 95%." },
+    { id: "ctrlGraze", type: "chip", label: "B Graze", default: false, param: "graze", help: "Once the canvas is felted past the threshold, a flock comes in and grazes it like grass: spreading out to eat, then packing to move on, startled by fast gestures. Their bites crop the felt layer by layer; they leave when it is cropped back or after a minute. Same as B." },
+    { id: "ctrlGrazeAt", showIf: "ctrlGraze", type: "range", label: "Graze above", min: 10, max: 100, step: 1, default: 80, int: true, format: "percent", param: "grazeAt", help: "How much of the canvas must be felted before the flock comes in." },
+    { id: "ctrlGrazeN", showIf: "ctrlGraze", type: "range", label: "Flock size", min: 4, max: 60, step: 1, default: 24, int: true, param: "grazeN", help: "How many sheep come in." },
+    { id: "ctrlGrazeRand", showIf: "ctrlGraze", type: "switch", label: "Random threshold", default: false, param: "grazeRand", help: "Each time, the flock comes in at a new random level between 50% and 95%." },
     { id: "ctrlResS", type: "chip", label: "S Sound", default: false, param: "resS", after: "sound", help: "Threads make sound as they are laid; the denser the felt, the more muffled. Same as S." },
 
     // Colour
@@ -109,6 +113,7 @@
       { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlResW", "ctrlMoth"] }, "ctrlMothBreed", "ctrlMothAmt",
         { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. Shed: rain clings to dense felt and runs downhill along it, wrapping round edges and under, gathering into rivulets and hanging drops; only heavy drops fall from the lowest points; thin or already wet felt soaks it in and darkens. The Info panel (D) shows the % of the start still in the air." }] },
       { section: "Carve", items: [{ chips: ["ctrlCarve"] }, "ctrlCarveAt", "ctrlCarveRand", { note: "When the piece gets too full, movement takes it back. Info (D) shows how felted the canvas is." }] },
+      { section: "Graze", items: [{ chips: ["ctrlGraze"] }, "ctrlGrazeAt", "ctrlGrazeN", "ctrlGrazeRand", { note: "When the felt is full, a flock grazes it like grass: spread out to eat, packed to move, scattered by fast gestures. B turns it on and off." }] },
       { section: "Process", items: ["ctrlAuto", "ctrlStageSec", "ctrlKeep", "ctrlFade", "ctrlDens"] },
     ] },
     { tab: "sound", label: "Sound", icon: "graphic_eq", blocks: [

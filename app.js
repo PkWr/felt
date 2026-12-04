@@ -473,7 +473,7 @@ function rain(){
 let MO=[],moStat=[0,0],LAY=[],ED=null,layT=0;
 // The felt is built in layers (each dye, or every 20 s). A copy of the piece is kept as each new layer
 // begins, so a larva eats the top layer first and then down through the older ones to the ground.
-function snapLayer(){if(!(S.moth||S.carve)||(S.carve&&cvOn))return;const k=Math.min(1,2400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
+function snapLayer(){if(!(S.moth||S.carve||S.graze)||(S.carve&&cvOn)||GZ.length)return;const k=Math.min(1,2400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
  c.getContext('2d').drawImage(art,0,0,c.width,c.height);LAY.push(c);if(LAY.length>5)LAY.shift();layT=0}
 function moths(){
  const cap=Math.round(4+S.mothAmt*220),D=(x,y)=>dAt(x,y),bg=PAL[S.pal].bg;
@@ -538,6 +538,73 @@ function carve(sp,pp){
   if(src)ax.drawImage(src,0,0,W,H);else{ax.fillStyle=bg;ax.fillRect(0,0,W,H)}ax.restore()}
  ax.globalAlpha=1;
 }
+/* Graze: when the felt is full, a flock comes in and eats it like grass. The sheep are soft forms, not pictures;
+   what reads is the flock. Grazing, they spread out slowly with heads down, each drifting towards thicker felt;
+   then one sets off and the rest follow in a close run to fresh felt (sheep alternate like this, spreading as
+   they eat and packing as they move). A fast gesture startles the nearest and the alarm runs through them:
+   they bunch and run, then settle. Their bites crop the felt layer by layer. Once it is cropped back, or after
+   a minute, they leave by the nearest edge. */
+let GZ=[],gzOn=false,gzAt=null,gzF=0,gzCov=0,gzT=0,GD=null,gzPh='graze',gzPT=0,gzGoal=null,gzOut=false,gzRest=0,gzLead=0;
+const gzL=()=>Math.max(14,Math.min(W,H)/dpr/30)*dpr;
+function gzFind(){let b=null,bv=-1;for(let k=0;k<60;k++){const x=W*(.1+Math.random()*.8),y=H*(.12+Math.random()*.76),v=dAt(x,y);if(v>bv){bv=v;b=[x,y]}}return b}
+function gzEnter(){const L=gzL(),n=Math.round(S.grazeN),e=Math.floor(Math.random()*4),c=e===0?[-4*L,H*(.3+Math.random()*.4)]:e===1?[W+4*L,H*(.3+Math.random()*.4)]:e===2?[W*(.2+Math.random()*.6),-4*L]:[W*(.2+Math.random()*.6),H+4*L];
+ const g=gzFind(),a=Math.atan2(g[1]-c[1],g[0]-c[0]);GZ=[];
+ for(let i=0;i<n;i++){const r=L*Math.sqrt(Math.random())*Math.sqrt(n)*.9,t=Math.random()*TAU;GZ.push({x:c[0]+Math.cos(t)*r-Math.cos(a)*r,y:c[1]+Math.sin(t)*r-Math.sin(a)*r,vx:Math.cos(a)*dpr,vy:Math.sin(a)*dpr,h:a,f:0,fx:0,fy:0,eat:0,hd:0,al:0,s:.85+Math.random()*.3,w:Math.random()*TAU})}
+ gzPh='pack';gzPT=0;gzGoal=g;gzLead=0;gzOut=false}
+function gzLeave(){if(!GZ.length)return;let cx=0,cy=0;for(const s of GZ){cx+=s.x;cy+=s.y}cx/=GZ.length;cy/=GZ.length;const L=gzL(),d=[cx,W-cx,cy,H-cy],e=d.indexOf(Math.min(...d));
+ gzGoal=e===0?[-12*L,cy]:e===1?[W+12*L,cy]:e===2?[cx,-12*L]:[cx,H+12*L];gzPh='pack';gzOut=true;gzLead=GZ.reduce((b,s,i)=>Math.hypot(s.x-gzGoal[0],s.y-gzGoal[1])<Math.hypot(GZ[b].x-gzGoal[0],GZ[b].y-gzGoal[1])?i:b,0)}
+function graze(sp,pp){
+ if(gzAt==null)gzAt=S.grazeRand?.5+Math.random()*.45:S.grazeAt;if(!S.grazeRand)gzAt=S.grazeAt;
+ if(++gzF%15===0&&DN){let m=0;for(let i=0;i<DN.length;i++)m+=Math.min(1,DN[i]/3);gzCov=m/DN.length;
+  if(gzRest>0)gzRest-=15;else if(!gzOn&&!GZ.length&&gzCov>gzAt){gzOn=true;gzT=0;gzEnter()}
+  else if(gzOn&&(gzCov<gzAt-.12||(gzT+=15)>60*60)){gzOn=false;gzLeave()}}
+ if(!GD||GD.length!==cols*rows)GD=new Float32Array(cols*rows);
+ if(!GZ.length){if(gzF%60===0)for(let i=0;i<GD.length;i++)GD[i]*=.97;return} // the felt grows back over old cropping
+ const L=gzL(),n=GZ.length,R=L*Math.sqrt(n)*.75;let cx=0,cy=0;for(const s of GZ){cx+=s.x;cy+=s.y}cx/=n;cy/=n;
+ // phases: grazing spreads them; after a while, or when the felt under them is thin, one sets off and they pack and follow
+ gzPT++;if(!gzOut){if(gzPh==='graze'&&(gzPT>60*(7+Math.random()*9)||(gzPT>120&&dAt(cx,cy)<.5))){gzPh='pack';gzPT=0;gzGoal=gzFind();
+   gzLead=GZ.reduce((b,s,i)=>Math.hypot(s.x-gzGoal[0],s.y-gzGoal[1])<Math.hypot(GZ[b].x-gzGoal[0],GZ[b].y-gzGoal[1])?i:b,0)}
+  else if(gzPh==='pack'&&(Math.hypot(cx-gzGoal[0],cy-gzGoal[1])<R*.8||gzPT>60*12)){gzPh='graze';gzPT=0}}
+ // startle: a fast joint near a sheep frightens it; fear spreads to neighbours a little weaker
+ if(pp)for(let k=0;k<sp.length;k++){const a=pp[k],b=sp[k];if(!a||!ok(a,b))continue;const v=Math.hypot(b[0]-a[0],b[1]-a[1])/dpr;if(v<7)continue;
+  for(const s of GZ){const d=Math.hypot(s.x-b[0],s.y-b[1]);if(d<L*5&&s.f<.95){s.f=Math.max(s.f,1-d/(L*5)*.5);s.fx=b[0];s.fy=b[1]}}}
+ const bites=[0,1,2,3,4,5].map(()=>new Path2D()),nb=[0,0,0,0,0,0];
+ for(let i=0;i<n;i++){const s=GZ[i];let ax_=0,ay_=0,al=0,ax2=0,ay2=0,nn=0;
+  for(let j=0;j<n;j++){if(j===i)continue;const o=GZ[j],dx=s.x-o.x,dy=s.y-o.y,d=Math.hypot(dx,dy)||1;
+   if(d<L*1.25){const k=(L*1.25-d)/(L*1.25);ax_+=dx/d*k;ay_+=dy/d*k}
+   if(d<L*4){ax2+=o.vx;ay2+=o.vy;nn++;if(o.f>s.f+.05&&d<L*3){s.f=o.f*.9;s.fx=o.fx;s.fy=o.fy}}}
+  const pack=gzPh==='pack',fr=s.f,lead=pack&&i===gzLead;
+  let dx=0,dy=0,sp0;
+  if(pack){const tx=gzGoal[0]-s.x,ty=gzGoal[1]-s.y,td=Math.hypot(tx,ty)||1,qx=cx-s.x,qy=cy-s.y,qd=Math.hypot(qx,qy)||1;
+   dx=tx/td*(lead?1.4:.45)+qx/qd*Math.min(1.2,qd/R)+(nn?ax2/nn/dpr*.5:0)+ax_*1.6;dy=ty/td*(lead?1.4:.45)+qy/qd*Math.min(1.2,qd/R)+(nn?ay2/nn/dpr*.5:0)+ay_*1.6;sp0=1.5*s.s}
+  else{// grazing: a slow wander up the felt, loosely tied to the flock, often standing to eat
+   s.w+=(Math.random()-.5)*.25;const hx=Math.cos(s.h),hy=Math.sin(s.h),gl=dAt(s.x+hx*L+hy*L*.6,s.y+hy*L-hx*L*.6),gr=dAt(s.x+hx*L-hy*L*.6,s.y+hy*L+hx*L*.6);
+   const qx=cx-s.x,qy=cy-s.y,qd=Math.hypot(qx,qy)||1,c=qd>R*1.3?(qd-R*1.3)/R:0;
+   dx=hx*.4+Math.cos(s.w)*.5+(-hy)*(gl-gr)*.3+qx/qd*c+ax_*1.2;dy=hy*.4+Math.sin(s.w)*.5+hx*(gl-gr)*.3+qy/qd*c+ay_*1.2;
+   if(s.eat>0)s.eat--;else if(Math.random()<.01)s.eat=60+Math.random()*180;sp0=s.eat>0?.06:.32}
+  if(fr>.05){const fx=s.x-s.fx,fy=s.y-s.fy,fd=Math.hypot(fx,fy)||1,qx=cx-s.x,qy=cy-s.y,qd=Math.hypot(qx,qy)||1;
+   dx+=fx/fd*fr*2.2+qx/qd*fr*.8+(nn?ax2/nn/dpr*fr:0);dy+=fy/fd*fr*2.2+qy/qd*fr*.8+(nn?ay2/nn/dpr*fr:0);sp0=Math.max(sp0,sp0+fr*2.6);s.eat=0}
+  s.f*=.985;const dd=Math.hypot(dx,dy)||1,tv=sp0*dpr;
+  s.vx+=(dx/dd*tv-s.vx)*.05;s.vy+=(dy/dd*tv-s.vy)*.05;s.x+=s.vx;s.y+=s.vy;
+  const v=Math.hypot(s.vx,s.vy);if(v>.05*dpr){let a=Math.atan2(s.vy,s.vx)-s.h;a=Math.atan2(Math.sin(a),Math.cos(a));s.h+=a*Math.min(.08,v/dpr*.1)}
+  const down=!pack&&fr<.3&&v<.4*dpr;s.hd+=((down?1:0)-s.hd)*.05;s.al+=((gzOut&&(s.x<-2*L||s.x>W+2*L||s.y<-2*L||s.y>H+2*L)?0:1)-s.al)*.03;
+  // a lowered head crops the felt under it, down through the layers
+  if(s.hd>.6){const mx=s.x+Math.cos(s.h)*L*.62,my=s.y+Math.sin(s.h)*L*.62;if(mx>0&&my>0&&mx<W&&my<H&&dAt(mx,my)>.2){const c=cellAt(mx,my);GD[c]+=.008;DN[c]*=.993;
+   const lv=Math.min(5,Math.min(LAY.length,Math.floor(GD[c]/1.5))),r=L*(.2+Math.random()*.12),p=bites[lv];p.moveTo(mx+r,my);p.arc(mx+(Math.random()-.5)*L*.2,my+(Math.random()-.5)*L*.2,r,0,TAU);nb[lv]++}}}
+ if(gzOut){GZ=GZ.filter(s=>s.x>-10*L&&s.x<W+10*L&&s.y>-10*L&&s.y<H+10*L&&!(s.al<.02&&(s.x<0||s.x>W||s.y<0||s.y>H)));if(!GZ.length){gzOut=false;gzRest=60*8;if(S.grazeRand)gzAt=.5+Math.random()*.45}}
+ const bg=PAL[S.pal].bg;
+ for(let lv=0;lv<6;lv++){if(!nb[lv])continue;const src=LAY[LAY.length-1-lv];ax.save();ax.clip(bites[lv]);ax.globalAlpha=.08;
+  if(src)ax.drawImage(src,0,0,W,H);else{ax.fillStyle=bg;ax.fillRect(0,0,W,H)}ax.restore()}
+ ax.globalAlpha=1;
+}
+// sheep as geometry: a soft pale body and a smaller head that reaches forward and fades as it lowers to eat
+function drawGraze(){if(!S.graze||!GZ.length)return;const L=gzL();ox.save();ox.fillStyle='#f4efe4';
+ for(const s of GZ){if(s.al<.01)continue;const c=Math.cos(s.h),sn=Math.sin(s.h),b=L*s.s;
+  ox.setTransform(c,sn,-sn,c,s.x,s.y);
+  ox.globalAlpha=.07*s.al;ox.beginPath();ox.ellipse(0,0,b*.85,b*.6,0,0,TAU);ox.fill();
+  ox.globalAlpha=.32*s.al;ox.beginPath();ox.ellipse(0,0,b*.46,b*.3,0,0,TAU);ox.fill();
+  ox.globalAlpha=(.5-.25*s.hd)*s.al;ox.beginPath();ox.ellipse(b*(.5+.12*s.hd),0,b*(.14-.03*s.hd),b*.1,0,0,TAU);ox.fill()}
+ ox.restore()}
 /* Sound: threads make noise as they are laid down (brushed noise and plucked
    tones from moving joints, Web Audio, no files). As the felt builds, the sound
    muffles: each voice is filtered and quietened by the density where it is laid,
@@ -728,7 +795,7 @@ const EXPLORE=['staple','crimp','carding','batt','agitate','fulling','migrate','
 let lastF=null;
 function overlay(){
  art.style.visibility=S.hideFelt?'hidden':'';
- ox.clearRect(0,0,W,H);drawFlock();drawMoths();drawOdour();drawRain();if(!S.skel||!lastF)return;
+ ox.clearRect(0,0,W,H);drawFlock();drawGraze();drawMoths();drawOdour();drawRain();if(!S.skel||!lastF)return;
  const{F,sp}=lastF,P=dye(),n=F.pts.length;
  ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
  // a bone that crosses an edge that wraps (top and bottom with height wander, the sides in the 360° view) is drawn
@@ -850,14 +917,15 @@ function loop(now){
   const sp=disp.concat(hem.map(h=>h.p)).map(proj),grp=F.group.concat(hem.map(()=>3));
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
   MP=F.parent;if(!(S.carve&&cvOn))MODES[S.mode](sp,prevS,grp); // while carving, the body only takes away
-  if((S.resK||S.resL||S.resW||S.resS||S.moth||S.carve)&&!(S.carve&&cvOn))layDN(sp,prevS);
-  if((S.moth||S.carve)&&((layT+=dt)>20||!LAY.length))snapLayer(); // a new layer copy every 20 s (and at each dye change)
+  if((S.resK||S.resL||S.resW||S.resS||S.moth||S.carve||S.graze)&&!(S.carve&&cvOn))layDN(sp,prevS);
+  if((S.moth||S.carve||S.graze)&&((layT+=dt)>20||!LAY.length))snapLayer(); // a new layer copy every 20 s (and at each dye change)
   if(S.carve)carve(sp,prevS);else{cvOn=false;cvAt=null}
+  if(S.graze)graze(sp,prevS);else if(GZ.length||gzOn){GZ=[];gzOn=false;gzOut=false;gzAt=null}
   if(S.resS)sound(sp,prevS);
   if(S.resK||S.resL)airStep(sp,prevS,S.resK,S.resL);else if(OD.length)OD=[];
   if(S.flk)flock(sp,prevS);else if(FL.length){FL=[];flL=null}
   if(S.resW)rain();else if(WD.length)WD=[];
-  if(S.moth)moths();else if(MO.length){MO=[];ED=null;if(!S.carve)LAY=[]}
+  if(S.moth)moths();else if(MO.length){MO=[];ED=null;if(!S.carve&&!S.graze)LAY=[]}
   if(S.robe)robe(sp,grp);else if(RB.V)robeOff();
   prevS=sp;lastF={F:{pts:disp,parent:F.parent},sp};zoomTo(sp[0]);
   frames++;if((infoT-=raw)<0){infoT=.25;info(F)}
@@ -869,7 +937,7 @@ function loop(now){
 /* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
-const SCALE={carveAt:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
+const SCALE={carveAt:100,grazeAt:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
 function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
@@ -912,7 +980,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
- $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.carve?` · ${cvOn?'carving':'carve'} at ${Math.round(100*(cvAt??S.carveAt))}%, felted ${Math.round(100*cvCov)}%`:'')+(S.moth?` · moths ${moStat[0]}, larvae ${moStat[1]}`:'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz, canvas ${Math.round(100*sndM)}% felted`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.carve?` · ${cvOn?'carving':'carve'} at ${Math.round(100*(cvAt??S.carveAt))}%, felted ${Math.round(100*cvCov)}%`:'')+(S.graze?` · ${gzOut?'flock leaving':GZ.length?`grazing, ${GZ.length} sheep${gzPh==='pack'?' moving':''}`:'graze'} at ${Math.round(100*(gzAt??S.grazeAt))}%, felted ${Math.round(100*gzCov)}%`:'')+(S.moth?` · moths ${moStat[0]}, larvae ${moStat[1]}`:'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz, canvas ${Math.round(100*sndM)}% felted`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
@@ -1008,7 +1076,7 @@ addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
  if(e.shiftKey&&/^Digit[1-9]$/.test(e.code)){const sc=scAll()[+e.code.slice(5)-1];if(sc)scApply(sc);return}
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
- else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='h')setInput('ctrlHideFelt',!S.hideFelt);else if(k==='r')setInput('ctrlRobe',!S.robe);else if(k==='m')setInput('ctrlMoth',!S.moth);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
+ else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='h')setInput('ctrlHideFelt',!S.hideFelt);else if(k==='r')setInput('ctrlRobe',!S.robe);else if(k==='m')setInput('ctrlMoth',!S.moth);else if(k==='b')setInput('ctrlGraze',!S.graze);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
  else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g')setInput('ctrlFlock',!S.flk);else if(k==='e'){stT=0;setMode(EXPLORE[(EXPLORE.indexOf(S.mode)+1)%EXPLORE.length])}
 });
