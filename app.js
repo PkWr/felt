@@ -473,14 +473,18 @@ function rain(){
 /* Moths: clothes moths live on wool. Adults flutter about, drawn to the thickest felt, and lay eggs
    there; the larvae eat, leaving holes and thinning the felt, then become moths and breed again.
    Breeding sets how fast the colony grows; Amount sets how many there can be. */
-let MO=[],moStat=[0,0],LAY=[],ED=null,layT=0;
+let moG=0,moT=0,moM=0,MO=[],moStat=[0,0],LAY=[],ED=null,layT=0;
 // The felt is built in layers (each dye, or every 20 s). A copy of the piece is kept as each new layer
 // begins, so a larva eats the top layer first and then down through the older ones to the ground.
 function snapLayer(){if(!(S.moth||S.carve||S.graze)||(S.carve&&cvOn)||GZ.length)return;const k=Math.min(1,2400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
  c.getContext('2d').drawImage(art,0,0,c.width,c.height);LAY.push(c);if(LAY.length>5)LAY.shift();layT=0}
 function moths(){
  const cap=Math.round(4+S.mothAmt*220),D=(x,y)=>dAt(x,y),bg=PAL[S.pal].bg;
- if(!MO.length)for(let i=0;i<Math.round(2+S.mothAmt*8);i++)MO.push({x:Math.random()*W,y:Math.random()*H*.8,vx:0,vy:0,ad:1,age:Math.random()*300,ph:Math.random()*TAU,food:0});
+ if(!MO.length){const n=Math.round(2+S.mothAmt*8);let gx=0,gy=0;for(let i=0;i<n;i++){if(i%3===0){moG++;gx=Math.random()*W;gy=Math.random()*H*.8}MO.push({g:moG,x:gx+(Math.random()-.5)*40*dpr,y:gy+(Math.random()-.5)*40*dpr,vx:0,vy:0,ad:1,age:Math.random()*300,ph:Math.random()*TAU,food:0})}}
+ // small groups (a brood stays together), which every so often merge into one drift and then split again
+ const GC=new Map();let ac=[0,0,0];for(const m of MO)if(m.ad){const q=GC.get(m.g)||[0,0,0];q[0]+=m.x;q[1]+=m.y;q[2]++;GC.set(m.g,q);ac[0]+=m.x;ac[1]+=m.y;ac[2]++}
+ for(const q of GC.values()){q[0]/=q[2];q[1]/=q[2]}if(ac[2]){ac[0]/=ac[2];ac[1]/=ac[2]}
+ moT+=1;const merge=moT%(60*24)>60*17?1:0;moM+=(merge-moM)*.01;
  if(!ED||ED.length!==cols*rows)ED=new Float32Array(cols*rows);for(let i=0;i<ED.length;i++)ED[i]*=.9995; // new felt slowly closes old holes
  
  const bites=[0,1,2,3,4,5].map(()=>new Path2D()),nb=[0,0,0,0,0,0],born=[];let na=0,nl=0;
@@ -488,9 +492,11 @@ function moths(){
   if(m.ad){na++; // adult: flutters, wafted by the air, drawn up the felt's gradient
    const h=8*dpr,gx=D(m.x+h,m.y)-D(m.x-h,m.y),gy=D(m.x,m.y+h)-D(m.x,m.y-h),c=cellAt(m.x,m.y);
    m.vx=m.vx*.92+(Math.random()-.5)*.9+Math.max(-.15,Math.min(.15,gx*.05))+(FX?FX[c]*.04:0);m.vy=m.vy*.92+(Math.random()-.5)*.9+Math.max(-.15,Math.min(.15,gy*.05))+(FY?FY[c]*.04:0)-.01;
+   {const q=GC.get(m.g),L=9*dpr;if(q&&q[2]>1){const dx=q[0]-m.x,dy=q[1]-m.y,d=Math.hypot(dx,dy)||1,k=d>L*3?Math.min(.25,(d-L*3)/(L*20)):-.04*(1-d/(L*3));m.vx+=dx/d*k*(1-moM);m.vy+=dy/d*k*(1-moM)}
+    if(ac[2]>1&&moM>.05){const dx=ac[0]-m.x,dy=ac[1]-m.y,d=Math.hypot(dx,dy)||1,k=d>L*5?Math.min(.25,(d-L*5)/(L*20)):0;m.vx+=dx/d*k*moM;m.vy+=dy/d*k*moM}}
    const s=Math.hypot(m.vx,m.vy);if(s>2.2){m.vx*=2.2/s;m.vy*=2.2/s}
    m.x+=m.vx*dpr;m.y+=m.vy*dpr;
-   if(D(m.x,m.y)>1.2&&MO.length+born.length<cap&&Math.random()<S.mothBreed*.012)born.push({x:m.x,y:m.y,vx:0,vy:0,ad:0,age:0,ph:Math.random()*TAU,food:0,a:Math.random()*TAU});
+   if(D(m.x,m.y)>1.2&&MO.length+born.length<cap&&Math.random()<S.mothBreed*.012)born.push({g:m.g,x:m.x,y:m.y,vx:0,vy:0,ad:0,age:0,ph:Math.random()*TAU,food:0,a:Math.random()*TAU});
    if(m.age>900+Math.random()*600)m.dead=1}
   else{nl++; // larva: creeps towards food and eats
    const d=D(m.x,m.y);m.a+=(Math.random()-.5)*.6;
@@ -501,19 +507,26 @@ function moths(){
    if(m.food>3){m.ad=1;m.age=0;m.vy=-1}}
   if(m.x<-20||m.x>W+20||m.y<-20||m.y>H+20){if(S.proj==='wrap'&&m.y>=0&&m.y<=H)m.x=(m.x+W)%W;else m.dead=1}}
  MO=MO.filter(m=>!m.dead).concat(born);
- if(!MO.length&&S.mothBreed>0)MO.push({x:Math.random()<.5?-10:W+10,y:Math.random()*H*.6,vx:0,vy:0,ad:1,age:0,ph:0,food:0}); // a new moth finds its way in
+ if(!MO.length&&S.mothBreed>0)MO.push({g:++moG,x:Math.random()<.5?-10:W+10,y:Math.random()*H*.6,vx:0,vy:0,ad:1,age:0,ph:0,food:0}); // a new moth finds its way in
  moStat=[na,nl];
  // each bite shows the layer below the one already eaten there; past the oldest, the ground
  for(let lv=0;lv<bites.length;lv++){if(!nb[lv])continue;const src=LAY[LAY.length-1-lv];ax.save();ax.clip(bites[lv]);ax.globalAlpha=.5;
   if(src)ax.drawImage(src,0,0,W,H);else{ax.fillStyle=bg;ax.fillRect(0,0,W,H)}ax.restore()}
  ax.globalAlpha=1;
 }
+// moths as triangles, shown like the sheep: each stays where it was seen, fades there once it has moved on
+// and fades in again where it now is (larvae small and slow to shift, adults larger and quicker)
+let MOF=[];
 function drawMoths(){
- if(!S.moth||!MO.length)return;const wings=new Path2D(),grubs=new Path2D();
- for(const m of MO){if(m.ad){const f=.35+.65*Math.abs(Math.sin(T*18+m.ph)),w=3.2*dpr*f,h=2.2*dpr;
-   wings.moveTo(m.x,m.y);wings.ellipse(m.x-w*.6,m.y,w*.6,h,-.4,0,TAU);wings.moveTo(m.x+w*1.2,m.y);wings.ellipse(m.x+w*.6,m.y,w*.6,h,.4,0,TAU)}
-  else{grubs.moveTo(m.x,m.y);grubs.ellipse(m.x,m.y,1.3*dpr,.8*dpr,m.a,0,TAU)}}
- ox.globalAlpha=.5;ox.fillStyle='#d9cfb8';ox.fill(wings);ox.globalAlpha=.7;ox.fillStyle='#efe6d2';ox.fill(grubs);ox.globalAlpha=1;
+ if(!S.moth||(!MO.length&&!MOF.length)){MOF=[];return}
+ const tri=(x,y,h,r,a)=>{if(a<.01)return;ox.globalAlpha=a;ox.beginPath();for(let k=0;k<3;k++){const t=h+k*TAU/3;k?ox.lineTo(x+Math.cos(t)*r,y+Math.sin(t)*r):ox.moveTo(x+Math.cos(t)*r,y+Math.sin(t)*r)}ox.closePath();ox.fill()};
+ ox.fillStyle='#e6dcc6';
+ for(const m of MO){const r=(m.ad?6:2.8)*dpr,h=m.ad?Math.atan2(m.vy,m.vx):m.a,step=(m.ad?16:5)*dpr;
+  if(m.px==null||m.pad!==m.ad||Math.hypot(m.x-m.px,m.y-m.py)>step*m.th){if(m.px!=null)MOF.push({x:m.px,y:m.py,h:m.ph2,r:m.pr,a:m.pa*m.pA});
+   m.px=m.x;m.py=m.y;m.ph2=h;m.pr=r;m.pad=m.ad;m.pA=m.ad?.6:.75;m.pa=0;m.th=.7+Math.random()*.9}
+  m.pa+=(1-m.pa)*(m.ad?.08:.04);tri(m.px,m.py,m.ph2,m.pr,m.pa*m.pA)}
+ for(const g of MOF){g.a*=.93;tri(g.x,g.y,g.h,g.r,g.a)}MOF=MOF.filter(g=>g.a>.01);
+ ox.globalAlpha=1;
 }
 /* Carve: once the canvas is felted past a set share, the moving body (joints and the robe's hem) starts to
    take the felt away again, back to the ground, until it falls well below the threshold (15 points under). With
