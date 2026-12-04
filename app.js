@@ -40,9 +40,12 @@ const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 
 /* ---------- synthetic walker (guess at plausible movement, not capture) ---------- */
 const SYN={parent:[-1,0,1,2,2,4,5,2,7,8,0,10,11,0,13,14],group:[0,0,0,0,1,1,1,1,1,1,2,2,2,2,2,2],weight:[.1,.2,.3,.4,.3,.6,1,.3,.6,1,.2,.5,.9,.2,.5,.9],names:['hips','spine','neck','head','l shoulder','l elbow','l hand','r shoulder','r elbow','r hand','l hip','l knee','l foot','r hip','r knee','r foot']};
-let syn={t:0,psi:0,ph:0};
+// each load starts somewhere new in the cycles, and tempo and facing drift on a slow random walk, so no two runs match
+let syn={t:Math.random()*3000,psi:Math.random()*Math.PI*2,ph:0,r:1,rv:0,hw:0,hv:0};
+function synDrift(dt){syn.rv+=(Math.random()-.5)*dt*.4-(syn.r-1)*dt*.15;syn.rv*=Math.pow(.6,dt);syn.r=Math.max(.65,Math.min(1.35,syn.r+syn.rv*dt));
+ syn.hv+=(Math.random()-.5)*dt*.6-syn.hw*dt*.04;syn.hv*=Math.pow(.7,dt);syn.hw+=syn.hv*dt;return dt*syn.r}
 function synth(dt){
- const t=(syn.t+=dt);
+ const t=(syn.t+=synDrift(dt));
  const w=Math.max(0,Math.min(1,.6+.8*Math.sin(t*.23)));
  const R=S.dist*(1+.15*Math.sin(t*.11));
  syn.psi+=w*1.1*dt/R;syn.ph+=dt*5.6*(.35+.65*w);
@@ -55,14 +58,14 @@ function synth(dt){
  const leg=(sx,ph)=>{const a=.45*amp*Math.sin(ph),b=(.2+.7*Math.max(0,Math.sin(ph+1.2)))*amp+.05,hip=[sx*.1,hy-.05,0];
   const kn=[hip[0],hip[1]-.45*Math.cos(a),hip[2]+.45*Math.sin(a)];return[hip,kn,[kn[0],kn[1]-.45*Math.cos(a-b),kn[2]+.45*Math.sin(a-b)]]};
  L.push(...arm(1,p+Math.PI,lift[0]),...arm(-1,p,lift[1]),...leg(1,p),...leg(-1,p+Math.PI));
- const h=-syn.psi+.9*Math.sin(t*.17)*(1-w),c=Math.cos(h),s=Math.sin(h),pos=[R*Math.cos(syn.psi),0,R*Math.sin(syn.psi)];
+ const h=-syn.psi+.9*Math.sin(t*.17)*(1-w)+syn.hw*.5,c=Math.cos(h),s=Math.sin(h),pos=[R*Math.cos(syn.psi),0,R*Math.sin(syn.psi)];
  const pts=L.map(q=>[pos[0]+q[0]*c+q[2]*s,q[1],pos[2]-q[0]*s+q[2]*c]);
  return{pts,parent:SYN.parent,group:SYN.group,weight:SYN.weight,heading:h,root:0,info:'Synthetic walker · 16 joints + 8 hem points'};
 }
 
 /* ---------- performer in place: steps, sway, arm gestures (scripted guess, not capture) ---------- */
 function perform(dt){
- const t=(syn.t+=dt),st=.5+.5*Math.sin(t*.19),ph=t*2.4,crouch=Math.max(0,Math.sin(t*.13))**4;
+ const t=(syn.t+=synDrift(dt)),st=.5+.5*Math.sin(t*.19),ph=t*2.4,crouch=Math.max(0,Math.sin(t*.13))**4;
  const sway=.08*Math.sin(ph/2)*st+.05*Math.sin(t*.4);
  const hy=.95-.04*st+.02*Math.sin(t*.9)-.15*crouch;
  const bx=.12*Math.sin(t*.5),bz=.1*Math.sin(t*.37)+.12*crouch,tw=.45*Math.sin(t*.31);
@@ -75,7 +78,7 @@ function perform(dt){
  const leg=(sx,k)=>{const a=k*1.1,b=k*2,hip=[L[0][0]+sx*.1,hy-.05,0];
   const kn=[hip[0],hip[1]-.45*Math.cos(a),hip[2]+.45*Math.sin(a)];return[hip,kn,[kn[0],kn[1]-.45*Math.cos(a-b),kn[2]+.45*Math.sin(a-b)]]};
  L.push(...arm(1,0),...arm(-1,1.7),...leg(1,Math.max(0,Math.sin(ph))*st*.6),...leg(-1,Math.max(0,-Math.sin(ph))*st*.6));
- const h=1.2*Math.sin(t*.05)+.3*tw,c=Math.cos(h),s=Math.sin(h),pos=[0,0,-S.dist];
+ const h=1.2*Math.sin(t*.05)+.3*tw+syn.hw,c=Math.cos(h),s=Math.sin(h),pos=[0,0,-S.dist];
  const pts=L.map(q=>[pos[0]+q[0]*c+q[2]*s,q[1],pos[2]-q[0]*s+q[2]*c]);
  return{pts,parent:SYN.parent,group:SYN.group,weight:SYN.weight,heading:h,root:0,info:'Performer in place · 16 joints + 8 hem points'};
 }
