@@ -597,13 +597,12 @@ function graze(sp,pp){
   if(src)ax.drawImage(src,0,0,W,H);else{ax.fillStyle=bg;ax.fillRect(0,0,W,H)}ax.restore()}
  ax.globalAlpha=1;
 }
-// sheep as geometry: a soft pale body and a smaller head that reaches forward and fades as it lowers to eat
+// sheep as geometry: a soft pale hexagon each, turning with its heading
+const HEX=[0,1,2,3,4,5].map(k=>[Math.cos(k*Math.PI/3),Math.sin(k*Math.PI/3)]);
 function drawGraze(){if(!S.graze||!GZ.length)return;const L=gzL();ox.save();ox.fillStyle='#f4efe4';
+ const hex=r=>{ox.beginPath();for(let k=0;k<6;k++)ox.lineTo(HEX[k][0]*r,HEX[k][1]*r);ox.closePath();ox.fill()};
  for(const s of GZ){if(s.al<.01)continue;const c=Math.cos(s.h),sn=Math.sin(s.h),b=L*s.s;
-  ox.setTransform(c,sn,-sn,c,s.x,s.y);
-  ox.globalAlpha=.07*s.al;ox.beginPath();ox.ellipse(0,0,b*.85,b*.6,0,0,TAU);ox.fill();
-  ox.globalAlpha=.32*s.al;ox.beginPath();ox.ellipse(0,0,b*.46,b*.3,0,0,TAU);ox.fill();
-  ox.globalAlpha=(.5-.25*s.hd)*s.al;ox.beginPath();ox.ellipse(b*(.5+.12*s.hd),0,b*(.14-.03*s.hd),b*.1,0,0,TAU);ox.fill()}
+  ox.setTransform(c,sn,-sn,c,s.x,s.y);ox.globalAlpha=.07*s.al;hex(b*.7);ox.globalAlpha=(.34-.08*s.hd)*s.al;hex(b*.4)}
  ox.restore()}
 /* Sound: threads make noise as they are laid down (brushed noise and plucked
    tones from moving joints, Web Audio, no files). As the felt builds, the sound
