@@ -591,9 +591,9 @@ function graze(sp,pp){
   s.vx+=(dx/dd*tv-s.vx)*.05;s.vy+=(dy/dd*tv-s.vy)*.05;s.x+=s.vx;s.y+=s.vy;
   const v=Math.hypot(s.vx,s.vy);if(v>.05*dpr){let a=Math.atan2(s.vy,s.vx)-s.h;a=Math.atan2(Math.sin(a),Math.cos(a));s.h+=a*Math.min(.08,v/dpr*.1)}
   const down=!pack&&fr<.3&&v<.4*dpr;s.hd+=((down?1:0)-s.hd)*.05;s.al+=((gzOut&&(s.x<-2*L||s.x>W+2*L||s.y<-2*L||s.y>H+2*L)?0:1)-s.al)*.03;
-  // a lowered head crops the felt under it, down through the layers
-  if(s.hd>.6){const mx=s.x+Math.cos(s.h)*L*.62,my=s.y+Math.sin(s.h)*L*.62;if(mx>0&&my>0&&mx<W&&my<H&&dAt(mx,my)>.2){const c=cellAt(mx,my);GD[c]+=.008;DN[c]*=.993;
-   const lv=Math.min(5,Math.min(LAY.length,Math.floor(GD[c]/1.5))),r=L*(.2+Math.random()*.12),p=bites[lv];p.moveTo(mx+r,my);p.arc(mx+(Math.random()-.5)*L*.2,my+(Math.random()-.5)*L*.2,r,0,TAU);nb[lv]++}}}
+  // a grazing sheep crops a hexagon of its own shape and size where it stands, down through the layers
+  if(s.hd>.6){const mx=s.px??s.x,my=s.py??s.y,mh=s.ph??s.h;if(mx>0&&my>0&&mx<W&&my<H&&dAt(mx,my)>.2){const c=cellAt(mx,my);GD[c]+=.008;DN[c]*=.993;
+   const lv=Math.min(5,Math.min(LAY.length,Math.floor(GD[c]/1.5))),r=L*s.s*.4,p=bites[lv];for(let q=0;q<6;q++){const a=mh+q*Math.PI/3,px=mx+Math.cos(a)*r,py=my+Math.sin(a)*r;q?p.lineTo(px,py):p.moveTo(px,py)}p.closePath();nb[lv]++}}}
  if(gzOut){GZ=GZ.filter(s=>s.x>-10*L&&s.x<W+10*L&&s.y>-10*L&&s.y<H+10*L&&!(s.al<.02&&(s.x<0||s.x>W||s.y<0||s.y>H)));if(!GZ.length){gzOut=false;gzRest=60*8;if(S.grazeRand)gzAt=.5+Math.random()*.45}}
  const bg=PAL[S.pal].bg;
  for(let lv=0;lv<6;lv++){if(!nb[lv])continue;const src=LAY[LAY.length-1-lv];ax.save();ax.clip(bites[lv]);ax.globalAlpha=.08;
