@@ -473,27 +473,24 @@ function rain(){
 /* Moths: clothes moths live on wool. Adults flutter about, drawn to the thickest felt, and lay eggs
    there; the larvae eat, leaving holes and thinning the felt, then become moths and breed again.
    Breeding sets how fast the colony grows; Amount sets how many there can be. */
-let moG=0,moT=0,moM=0,MO=[],moStat=[0,0],LAY=[],ED=null,layT=0;
+let moG=0,moPv=null,MO=[],moStat=[0,0],LAY=[],ED=null,layT=0;
 // The felt is built in layers (each dye, or every 20 s). A copy of the piece is kept as each new layer
 // begins, so a larva eats the top layer first and then down through the older ones to the ground.
 function snapLayer(){if(!(S.moth||S.carve||S.graze)||(S.carve&&cvOn)||GZ.length)return;const k=Math.min(1,2400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
  c.getContext('2d').drawImage(art,0,0,c.width,c.height);LAY.push(c);if(LAY.length>5)LAY.shift();layT=0}
 function moths(){
  const cap=Math.round(4+S.mothAmt*220),D=(x,y)=>dAt(x,y),bg=PAL[S.pal].bg;
- if(!MO.length){const n=Math.round(2+S.mothAmt*8);let gx=0,gy=0;for(let i=0;i<n;i++){if(i%3===0){moG++;gx=Math.random()*W;gy=Math.random()*H*.8}MO.push({g:moG,x:gx+(Math.random()-.5)*40*dpr,y:gy+(Math.random()-.5)*40*dpr,vx:0,vy:0,ad:1,age:Math.random()*300,ph:Math.random()*TAU,food:0})}}
- // small groups (a brood stays together), which every so often merge into one drift and then split again
- const GC=new Map();let ac=[0,0,0];for(const m of MO)if(m.ad){const q=GC.get(m.g)||[0,0,0];q[0]+=m.x;q[1]+=m.y;q[2]++;GC.set(m.g,q);ac[0]+=m.x;ac[1]+=m.y;ac[2]++}
- for(const q of GC.values()){q[0]/=q[2];q[1]/=q[2]}if(ac[2]){ac[0]/=ac[2];ac[1]/=ac[2]}
- moT+=1;const merge=moT%(60*24)>60*17?1:0;moM+=(merge-moM)*.01;
+ if(!MO.length){const n=Math.round(2+S.mothAmt*8);let gx=0,gy=0;for(let i=0;i<n;i++){gx=Math.random()*W;gy=Math.random()*H*.8;MO.push({g:moG,x:gx+(Math.random()-.5)*40*dpr,y:gy+(Math.random()-.5)*40*dpr,vx:0,vy:0,ad:1,age:Math.random()*300,ph:Math.random()*TAU,food:0})}}
+
  if(!ED||ED.length!==cols*rows)ED=new Float32Array(cols*rows);for(let i=0;i<ED.length;i++)ED[i]*=.9995; // new felt slowly closes old holes
  
+ const moDist=[];if(lastF){const sp=lastF.sp;if(moPv&&moPv.length===sp.length)for(let k=0;k<sp.length;k++)if(Math.hypot(sp[k][0]-moPv[k][0],sp[k][1]-moPv[k][1])>3*dpr)moDist.push(sp[k]);moPv=sp.map(q=>[q[0],q[1]])}
  const bites=[0,1,2,3,4,5].map(()=>new Path2D()),nb=[0,0,0,0,0,0],born=[];let na=0,nl=0;
  for(const m of MO){m.age++;
   if(m.ad){na++; // adult: flutters, wafted by the air, drawn up the felt's gradient
    const h=8*dpr,gx=D(m.x+h,m.y)-D(m.x-h,m.y),gy=D(m.x,m.y+h)-D(m.x,m.y-h),c=cellAt(m.x,m.y);
    m.vx=m.vx*.92+(Math.random()-.5)*.9+Math.max(-.15,Math.min(.15,gx*.05))+(FX?FX[c]*.04:0);m.vy=m.vy*.92+(Math.random()-.5)*.9+Math.max(-.15,Math.min(.15,gy*.05))+(FY?FY[c]*.04:0)-.01;
-   {const q=GC.get(m.g),L=9*dpr;if(q&&q[2]>1){const dx=q[0]-m.x,dy=q[1]-m.y,d=Math.hypot(dx,dy)||1,k=d>L*3?Math.min(.25,(d-L*3)/(L*20)):-.04*(1-d/(L*3));m.vx+=dx/d*k*(1-moM);m.vy+=dy/d*k*(1-moM)}
-    if(ac[2]>1&&moM>.05){const dx=ac[0]-m.x,dy=ac[1]-m.y,d=Math.hypot(dx,dy)||1,k=d>L*5?Math.min(.25,(d-L*5)/(L*20)):0;m.vx+=dx/d*k*moM;m.vy+=dy/d*k*moM}}
+   for(const b of moDist){const dx=m.x-b[0],dy=m.y-b[1],d=Math.hypot(dx,dy)||1,R=50*dpr;if(d<R){m.vx+=dx/d*(1-d/R)*.5;m.vy+=dy/d*(1-d/R)*.5}} // a fast-moving limb disturbs them; they settle where the felt is left alone
    const s=Math.hypot(m.vx,m.vy);if(s>2.2){m.vx*=2.2/s;m.vy*=2.2/s}
    m.x+=m.vx*dpr;m.y+=m.vy*dpr;
    if(D(m.x,m.y)>1.2&&MO.length+born.length<cap&&Math.random()<S.mothBreed*.012)born.push({g:m.g,x:m.x,y:m.y,vx:0,vy:0,ad:0,age:0,ph:Math.random()*TAU,food:0,a:Math.random()*TAU});
