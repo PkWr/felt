@@ -544,12 +544,12 @@ function carve(sp,pp){
    they eat and packing as they move). A fast gesture startles the nearest and the alarm runs through them:
    they bunch and run, then settle. Their bites crop the felt layer by layer. Once it is cropped back, or after
    a minute, they leave by the nearest edge. */
-let GZ=[],gzOn=false,gzAt=null,gzF=0,gzCov=0,gzT=0,GD=null,gzPh='graze',gzPT=0,gzGoal=null,gzOut=false,gzRest=0,gzLead=0;
+let gzGW=[],GZ=[],gzOn=false,gzAt=null,gzF=0,gzCov=0,gzT=0,GD=null,gzPh='graze',gzPT=0,gzGoal=null,gzOut=false,gzRest=0,gzLead=0;
 const gzL=()=>Math.max(14,Math.min(W,H)/dpr/30)*dpr;
 function gzFind(){let b=null,bv=-1;for(let k=0;k<60;k++){const x=W*(.1+Math.random()*.8),y=H*(.12+Math.random()*.76),v=dAt(x,y);if(v>bv){bv=v;b=[x,y]}}return b}
 function gzEnter(){const L=gzL(),n=Math.round(S.grazeN),e=Math.floor(Math.random()*4),c=e===0?[-4*L,H*(.3+Math.random()*.4)]:e===1?[W+4*L,H*(.3+Math.random()*.4)]:e===2?[W*(.2+Math.random()*.6),-4*L]:[W*(.2+Math.random()*.6),H+4*L];
  const g=gzFind(),a=Math.atan2(g[1]-c[1],g[0]-c[0]);GZ=[];
- for(let i=0;i<n;i++){const r=L*Math.sqrt(Math.random())*Math.sqrt(n)*.9,t=Math.random()*TAU;GZ.push({x:c[0]+Math.cos(t)*r-Math.cos(a)*r,y:c[1]+Math.sin(t)*r-Math.sin(a)*r,vx:Math.cos(a)*dpr,vy:Math.sin(a)*dpr,h:a,f:0,fx:0,fy:0,eat:0,hd:0,al:0,s:.85+Math.random()*.3,w:Math.random()*TAU})}
+ let gi=-1,left=0,ew=0;gzGW=[];for(let i=0;i<n;i++){if(left<=0){gi++;left=2+Math.floor(Math.random()*4);ew=i;gzGW.push(Math.random()*TAU)}left--;const lamb=i!==ew&&Math.random()<.5;const r=L*Math.sqrt(Math.random())*Math.sqrt(n)*.9,t=Math.random()*TAU;GZ.push({g:gi,e:ew,lamb,x:c[0]+Math.cos(t)*r-Math.cos(a)*r,y:c[1]+Math.sin(t)*r-Math.sin(a)*r,vx:Math.cos(a)*dpr,vy:Math.sin(a)*dpr,h:a,f:0,fx:0,fy:0,eat:0,hd:0,al:0,s:lamb?.6+Math.random()*.12:i===ew?1+Math.random()*.15:.85+Math.random()*.15,w:Math.random()*TAU})}
  gzPh='pack';gzPT=0;gzGoal=g;gzLead=0;gzOut=false}
 function gzLeave(){if(!GZ.length)return;let cx=0,cy=0;for(const s of GZ){cx+=s.x;cy+=s.y}cx/=GZ.length;cy/=GZ.length;const L=gzL(),d=[cx,W-cx,cy,H-cy],e=d.indexOf(Math.min(...d));
  gzGoal=e===0?[-12*L,cy]:e===1?[W+12*L,cy]:e===2?[cx,-12*L]:[cx,H+12*L];gzPh='pack';gzOut=true;gzLead=GZ.reduce((b,s,i)=>Math.hypot(s.x-gzGoal[0],s.y-gzGoal[1])<Math.hypot(GZ[b].x-gzGoal[0],GZ[b].y-gzGoal[1])?i:b,0)}
@@ -561,6 +561,8 @@ function graze(sp,pp){
  if(!GD||GD.length!==cols*rows)GD=new Float32Array(cols*rows);
  if(!GZ.length){if(gzF%60===0)for(let i=0;i<GD.length;i++)GD[i]*=.97;return} // the felt grows back over old cropping
  const L=gzL(),n=GZ.length,R=L*Math.sqrt(n)*.75;let cx=0,cy=0;for(const s of GZ){cx+=s.x;cy+=s.y}cx/=n;cy/=n;
+ const GC=gzGW.map(()=>[0,0,0]);for(const s of GZ){const q=GC[s.g];q[0]+=s.x;q[1]+=s.y;q[2]++}for(let k=0;k<GC.length;k++){if(GC[k][2]){GC[k][0]/=GC[k][2];GC[k][1]/=GC[k][2]}gzGW[k]+=(Math.random()-.5)*.08}
+ const apart=gzPh==='graze'?1-Math.min(1,GZ.reduce((m,s)=>Math.max(m,s.f),0)*2):0;
  // phases: grazing spreads them; after a while, or when the felt under them is thin, one sets off and they pack and follow
  gzPT++;if(!gzOut){if(gzPh==='graze'&&(gzPT>60*(7+Math.random()*9)||(gzPT>120&&dAt(cx,cy)<.5))){gzPh='pack';gzPT=0;gzGoal=gzFind();
    gzLead=GZ.reduce((b,s,i)=>Math.hypot(s.x-gzGoal[0],s.y-gzGoal[1])<Math.hypot(GZ[b].x-gzGoal[0],GZ[b].y-gzGoal[1])?i:b,0)}
@@ -569,9 +571,9 @@ function graze(sp,pp){
  if(pp)for(let k=0;k<sp.length;k++){const a=pp[k],b=sp[k];if(!a||!ok(a,b))continue;const v=Math.hypot(b[0]-a[0],b[1]-a[1])/dpr;if(v<7)continue;
   for(const s of GZ){const d=Math.hypot(s.x-b[0],s.y-b[1]);if(d<L*5&&s.f<.95){s.f=Math.max(s.f,1-d/(L*5)*.5);s.fx=b[0];s.fy=b[1]}}}
  const bites=[0,1,2,3,4,5].map(()=>new Path2D()),nb=[0,0,0,0,0,0];
- for(let i=0;i<n;i++){const s=GZ[i];let ax_=0,ay_=0,al=0,ax2=0,ay2=0,nn=0;
+ for(let i=0;i<n;i++){const s=GZ[i];s.ap=(s.ap??0)+((gzPh==='graze'&&s.f<.2?1:0)-(s.ap??0))*.01;let ax_=0,ay_=0,al=0,ax2=0,ay2=0,nn=0;
   for(let j=0;j<n;j++){if(j===i)continue;const o=GZ[j],dx=s.x-o.x,dy=s.y-o.y,d=Math.hypot(dx,dy)||1;
-   if(d<L*1.25){const k=(L*1.25-d)/(L*1.25);ax_+=dx/d*k;ay_+=dy/d*k}
+   const sr=o.g===s.g?L*1.15:L*(1.25+2.6*apart*s.ap),sw=o.g===s.g?1:.5+.3*apart;if(d<sr){const k=(sr-d)/sr*sw;ax_+=dx/d*k;ay_+=dy/d*k}
    if(d<L*4){ax2+=o.vx;ay2+=o.vy;nn++;if(o.f>s.f+.05&&d<L*3){s.f=o.f*.9;s.fx=o.fx;s.fy=o.fy}}}
   const pack=gzPh==='pack',fr=s.f,lead=pack&&i===gzLead;
   let dx=0,dy=0,sp0;
@@ -579,8 +581,9 @@ function graze(sp,pp){
    dx=tx/td*(lead?1.4:.45)+qx/qd*Math.min(1.2,qd/R)+(nn?ax2/nn/dpr*.5:0)+ax_*1.6;dy=ty/td*(lead?1.4:.45)+qy/qd*Math.min(1.2,qd/R)+(nn?ay2/nn/dpr*.5:0)+ay_*1.6;sp0=1.5*s.s}
   else{// grazing: a slow wander up the felt, loosely tied to the flock, often standing to eat
    s.w+=(Math.random()-.5)*.25;const hx=Math.cos(s.h),hy=Math.sin(s.h),gl=dAt(s.x+hx*L+hy*L*.6,s.y+hy*L-hx*L*.6),gr=dAt(s.x+hx*L-hy*L*.6,s.y+hy*L+hx*L*.6);
-   const qx=cx-s.x,qy=cy-s.y,qd=Math.hypot(qx,qy)||1,c=qd>R*1.3?(qd-R*1.3)/R:0;
-   dx=hx*.4+Math.cos(s.w)*.5+(-hy)*(gl-gr)*.3+qx/qd*c+ax_*1.2;dy=hy*.4+Math.sin(s.w)*.5+hx*(gl-gr)*.3+qy/qd*c+ay_*1.2;
+   const G=GC[s.g],tg=s.lamb&&GZ[s.e]?GZ[s.e]:{x:G[0],y:G[1]},Rg=s.lamb?L*1.1:L*1.05*Math.sqrt(G[2]),qx=tg.x-s.x,qy=tg.y-s.y,qd=Math.hypot(qx,qy)||1,fx_=cx-s.x,fy_=cy-s.y,fd=Math.hypot(fx_,fy_)||1,fc=fd>R*1.8?(fd-R*1.8)/R*.6:0,c=qd>Rg?Math.min(1.5,(qd-Rg)/Rg*1.2):0,gw=gzGW[s.g];
+   dx=fx_/fd*fc+Math.cos(gw)*.35+hx*.25+Math.cos(s.w)*.3+(-hy)*(gl-gr)*.3+qx/qd*c+ax_*1.2;dy=fy_/fd*fc+Math.sin(gw)*.35+hy*.25+Math.sin(s.w)*.3+hx*(gl-gr)*.3+qy/qd*c+ay_*1.2;
+   {const m=L*4;if(s.x<m)dx+=(m-s.x)/m*1.5;if(s.x>W-m)dx-=(s.x-W+m)/m*1.5;if(s.y<m)dy+=(m-s.y)/m*1.5;if(s.y>H-m)dy-=(s.y-H+m)/m*1.5;const k=s.g;if(G[0]<m||G[0]>W-m||G[1]<m||G[1]>H-m)gzGW[k]=Math.atan2(H/2-G[1],W/2-G[0])+(Math.random()-.5)} // the field has edges: groups turn back in
    if(s.eat>0)s.eat--;else if(Math.random()<.01)s.eat=60+Math.random()*180;sp0=s.eat>0?.06:.32}
   if(fr>.05){const fx=s.x-s.fx,fy=s.y-s.fy,fd=Math.hypot(fx,fy)||1,qx=cx-s.x,qy=cy-s.y,qd=Math.hypot(qx,qy)||1;
    dx+=fx/fd*fr*2.2+qx/qd*fr*.8+(nn?ax2/nn/dpr*fr:0);dy+=fy/fd*fr*2.2+qy/qd*fr*.8+(nn?ay2/nn/dpr*fr:0);sp0=Math.max(sp0,sp0+fr*2.6);s.eat=0}
@@ -597,12 +600,17 @@ function graze(sp,pp){
   if(src)ax.drawImage(src,0,0,W,H);else{ax.fillStyle=bg;ax.fillRect(0,0,W,H)}ax.restore()}
  ax.globalAlpha=1;
 }
-// sheep as geometry: a soft pale hexagon each, turning with its heading
-const HEX=[0,1,2,3,4,5].map(k=>[Math.cos(k*Math.PI/3),Math.sin(k*Math.PI/3)]);
-function drawGraze(){if(!S.graze||!GZ.length)return;const L=gzL();ox.save();ox.fillStyle='#f4efe4';
+// sheep as geometry: a soft pale hexagon each. They are not drawn travelling: each stays where it was seen,
+// and once the sheep has moved on it fades there and fades in again where it now is, so the flock's
+// movement, groups and cohesion come through as shifting presence rather than motion.
+const HEX=[0,1,2,3,4,5].map(k=>[Math.cos(k*Math.PI/3),Math.sin(k*Math.PI/3)]);let GZF=[];
+function drawGraze(){if(!S.graze||(!GZ.length&&!GZF.length)){GZF=[];return}const L=gzL();ox.save();ox.fillStyle='#f4efe4';
  const hex=r=>{ox.beginPath();for(let k=0;k<6;k++)ox.lineTo(HEX[k][0]*r,HEX[k][1]*r);ox.closePath();ox.fill()};
- for(const s of GZ){if(s.al<.01)continue;const c=Math.cos(s.h),sn=Math.sin(s.h),b=L*s.s;
-  ox.setTransform(c,sn,-sn,c,s.x,s.y);ox.globalAlpha=.07*s.al;hex(b*.7);ox.globalAlpha=(.34-.08*s.hd)*s.al;hex(b*.4)}
+ const one=(x,y,h,b,a,hd)=>{if(a<.01)return;const c=Math.cos(h),sn=Math.sin(h);ox.setTransform(c,sn,-sn,c,x,y);ox.globalAlpha=.07*a;hex(b*.7);ox.globalAlpha=(.34-.08*hd)*a;hex(b*.4)};
+ for(const s of GZ){if(s.px==null||Math.hypot(s.x-s.px,s.y-s.py)>L*s.th){if(s.px!=null)GZF.push({x:s.px,y:s.py,h:s.ph,b:L*s.s,a:s.pa*s.al,hd:s.hd});
+   s.px=s.x;s.py=s.y;s.ph=s.h;s.pa=0;s.th=.7+Math.random()*.9}
+  s.pa+=(1-s.pa)*.035;one(s.px,s.py,s.ph,L*s.s,s.pa*s.al,s.hd)}
+ for(const g of GZF){g.a*=.955;one(g.x,g.y,g.h,g.b,g.a,g.hd)}GZF=GZF.filter(g=>g.a>.01);
  ox.restore()}
 /* Sound: threads make noise as they are laid down (brushed noise and plucked
    tones from moving joints, Web Audio, no files). As the felt builds, the sound
