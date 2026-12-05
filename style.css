@@ -1298,6 +1298,10 @@ body:not(.panel-open) #diagnostics { right: 16px; }
 body.reel-bar-on #reelCaption { bottom: calc(clamp(16px, 2.6vh, 40px) + 48px); }
 /* Phones: smaller type; icons only on the narrowest screens (labels kept
    for screen readers). */
+/* Narrow screens: the bar wraps onto a second row instead of running off the edge. */
+@media (max-width: 640px) {
+  #touchBar, #reelBar { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); border-radius: 22px; }
+}
 @media (max-width: 480px) {
   #touchBar, #reelBar { padding: 3px 6px; gap: 0; }
   #touchBar button, #reelBar button { padding: 9px 8px; gap: 5px; font-size: 11px !important; }
