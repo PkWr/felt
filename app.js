@@ -869,7 +869,7 @@ function shear(sp,pp){joints(sp,pp);const bg=PAL[S.pal].bg,bgc=parseInt(bg.slice
    SHF.push({x,y,vx:JS.vx[i]*.15+(Math.random()-.5)*dpr,vy:JS.vy[i]*.1-Math.random()*dpr,a:Math.random()*TAU,va:(Math.random()-.5)*.08,l:(8+Math.random()*22)*dpr,cu:(Math.random()-.5)*1.4,col,ph:Math.random()*TAU})}}
  // the fleece also comes away on its own, a lock at a time, wherever the felt is thick
  let fell=0;
- for(let t=0;t<14&&fell<3&&SHF.length<900;t++){const x=Math.random()*W,y=Math.random()*H*.85;const d=ax.getImageData(x|0,y|0,1,1).data;if(d[0]+d[1]+d[2]<bs+60)continue;fell++;
+ for(let t=0;S.shLoose&&t<14&&fell<3&&SHF.length<900;t++){const x=Math.random()*W,y=Math.random()*H*.85;const d=ax.getImageData(x|0,y|0,1,1).data;if(d[0]+d[1]+d[2]<bs+60)continue;fell++;
   const r=(5+Math.random()*7)*dpr;cut.moveTo(x+r,y);cut.arc(x,y,r,0,TAU);nc0++;if(DN)DN[cellAt(x,y)]*=.97;
   SHF.push({x,y,vx:(Math.random()-.5)*.4*dpr,vy:0,a:Math.random()*TAU,va:(Math.random()-.5)*.05,l:(10+Math.random()*24)*dpr,cu:(Math.random()-.5)*1.4,col:`rgb(${Math.min(255,d[0]*1.2)|0},${Math.min(255,d[1]*1.2)|0},${Math.min(255,d[2]*1.2)|0})`,ph:Math.random()*TAU})}
  if(nc0){ax.save();ax.clip(cut);ax.globalAlpha=.4;ax.fillStyle=bg;ax.fillRect(0,0,W,H);ax.restore()}
