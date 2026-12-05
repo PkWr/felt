@@ -856,7 +856,7 @@ function year(sp,pp,grp){if(!sp.length||!DN)return;gzYr=true;yrT=(yrT+1/60*S.spe
    the ground) and its fibre falls: weighted, swaying, turning as it drops, and settles at the foot of the page,
    where the fallen wool builds into a soft heap that slumps sideways as it grows. */
 let SHF=[],SHP=null,shC=0;
-let shOn=false,shAt=null,shCov=0,shK=0,shF=0;
+let SHPEN=[],shOn=false,shAt=null,shCov=0,shK=0,shF=0;
 function shear(sp,pp,grp){joints(sp,pp);
  // like Graze, shearing waits for a full fleece: below the threshold the body felts as usual; past it the nib
  // starts to cut (easing in), and it stops again once the felt falls 12 points under
@@ -868,7 +868,13 @@ function shear(sp,pp,grp){joints(sp,pp);
  // each limb is a broad-edged nib held at a set angle: it cuts the full nib width moving across it and only a
  // hairline moving along it, as an italic pen does; the cut is the band the nib sweeps between frames
  const na=-S.nibA*Math.PI/180,nx=Math.cos(na)*S.nibW*dpr/2,ny=Math.sin(na)*S.nibW*dpr/2;
- for(let i=0;shK>.05&&i<sp.length;i++){const v=JS.v[i];if(v<1.2)continue;const b=sp[i],a=pp&&pp[i];if(!a||!ok(a,b))continue;if(DN&&dAt(b[0],b[1])<.4)continue;
+ for(let i=0;shK>.05&&i<sp.length;i++){const v=JS.v[i];let b=sp[i],a=pp&&pp[i];
+  // Fraktur: the pen goes point to point. It waits until the limb is a segment's length away, then cuts one
+  // straight stroke there, its direction snapped to the nearest 45 degrees, so curves come out broken and faceted
+  if(S.shStroke==='fraktur'){const A=SHPEN[i],sg=S.shSeg*dpr;if(!A||Math.hypot(b[0]-A[0],b[1]-A[1])>W*.4){SHPEN[i]=b.slice();continue}
+   const dx=b[0]-A[0],dy=b[1]-A[1],dd=Math.hypot(dx,dy);if(dd<sg)continue;const q=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4);
+   a=A;b=[A[0]+Math.cos(q)*dd,A[1]+Math.sin(q)*dd];SHPEN[i]=b}
+  else if(v<1.2)continue;if(!a||!ok(a,b))continue;if(DN&&dAt(b[0],b[1])<.4)continue;
   const mx=b[0]-a[0],my=b[1]-a[1],wide=Math.abs(mx*ny-my*nx)/(Math.hypot(mx,my)*Math.hypot(nx,ny)||1);
   cut.moveTo(a[0]-nx,a[1]-ny);cut.lineTo(a[0]+nx,a[1]+ny);cut.lineTo(b[0]+nx,b[1]+ny);cut.lineTo(b[0]-nx,b[1]-ny);cut.closePath();nc0++;if(DN){const c=cellAt(b[0],b[1]);DN[c]*=1-.06*wide}
   const r=Math.max(2*dpr,S.nibW*dpr/2*wide);let k=Math.min(6,v*.45*(.2+wide)*Math.min(2,S.nibW/18));if(Math.random()<k%1)k++;for(let j=0;j<(k|0)&&SHF.length<900;j++){const x=b[0]+(Math.random()-.5)*r*1.6,y=b[1]+(Math.random()-.5)*r*1.6;let col=dye()[Math.random()*4|0];
