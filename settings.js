@@ -363,7 +363,7 @@
       case "free":
         return MODE_BTN([["fibres", "6 Fibres", "gradient"], ["felt", "7 Felt", "scatter_plot"], ["field", "8 Field", "blur_on"]]);
       case "explore":
-        return MODE_BTN([["staple", "Staple", "gradient"], ["crimp", "Crimp", "gradient"], ["carding", "Carding", "tune"], ["batt", "Batt", "layers"], ["agitate", "Agitation", "scatter_plot"], ["fulling", "Fulling", "contrast"], ["migrate", "Migration", "blur_on"], ["nuno", "Nuno", "layers"], ["resist", "Resist", "contrast"], ["sheep", "Sheep cycle", "tune"]]) + `<p class="cp-note cp-felt" id="cpExploreNote">Choose one to read about it.</p>`;
+        return MODE_BTN([["staple", "Staple", "gradient"], ["crimp", "Crimp", "gradient"], ["batt", "Batt", "layers"], ["agitate", "Agitation", "scatter_plot"], ["fulling", "Fulling", "contrast"], ["migrate", "Migration", "blur_on"], ["nuno", "Nuno", "layers"], ["resist", "Resist", "contrast"], ["sheep", "Sheep cycle", "tune"]]) + `<p class="cp-note cp-felt" id="cpExploreNote">Choose one to read about it.</p>`;
       case "camera":
         return (
           `<div class="cp-btns"><button type="button" class="cp-btn" id="cpCamera" title="Track your body and hands with this device's camera. Same as V">Camera on / off</button></div>` +

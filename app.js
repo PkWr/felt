@@ -331,7 +331,7 @@ function flock(sp,pp){
  flDraw={loose,cols:[[P[3],.32],[P[2],.42],[P[1],.55]]};
 }
 /* ---------- felting stages ---------- */
-const STAGES={card:['Card','Movement combs the fleece: fibres line up along the direction of travel.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'], staple:['Staple','Explore: smooth movement draws out long fibre; jerky movement leaves short tufts.'],
+const STAGES={card:['Card','Sweeping movement combs the fleece: each place takes the direction it was last combed, and fibre builds into parallel drifts.'],lay:['Lay out','Fibres are laid in thin batts, each layer crossing the last.'],wet:['Wet','Warm soapy water: fibres soften, spread and darken.'],rub:['Rub','Agitation: fibres migrate, curl and begin to tangle.'],full:['Full','Rolling and throwing: the piece shrinks and compacts around the body.'],fibres:['Fibres','Free mode: each joint trails a bundle of strands that layer like batts.'],felt:['Felt','Free mode: moving joints shed fibres that curl and tangle.'],field:['Field','Free mode: the body stirs a loose field of fibre.'], staple:['Staple','Explore: smooth movement draws out long fibre; jerky movement leaves short tufts.'],
  crimp:['Crimp','Explore: the wave in wool; the slower the movement, the tighter the kink.'],
  carding:['Carding','Explore: sweeps comb loose fibre into parallel drifts.'],
  batt:['Batt','Explore: steady movement lays soft translucent sheets of roving.'],
@@ -829,8 +829,8 @@ function sheep(sp,pp,grp){joints(sp,pp);if(!sp.length)return;const dt=1/60*S.spe
  else if(ph===2)feltMode(sp,pp,grp,.6+u*1.4);
  else{const x0=W*Math.max(0,u-.08),x1=W*Math.min(1,u+.02);ax.globalAlpha=.5;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(x0,0,x1-x0,H);ax.globalAlpha=1;
   if(u>.97){parts=[];if(DN)DN.fill(0)}}}
-const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep};
-const EXPLORE=['staple','crimp','carding','batt','agitate','fulling','migrate','nuno','resist','sheep'];
+const MODES={card:carding,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep};
+const EXPLORE=['staple','crimp','batt','agitate','fulling','migrate','nuno','resist','sheep'];
 // what each Explore reading is about, in terms of the wool and the craft, not the app
 const FELT_NOTE={
  staple:'A staple is a single lock of fleece: the length the wool grows in the year between shearings. Long staples spin into smooth, strong yarn; short ones tangle quickly and felt into dense cloth. Cheviot grows a springy staple of middling length.',
