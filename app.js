@@ -641,7 +641,7 @@ function graze(sp,pp){
 const HEX=[0,1,2,3,4,5].map(k=>[Math.cos(k*Math.PI/3),Math.sin(k*Math.PI/3)]);let GZF=[];
 function drawGraze(){if(!(S.graze||S.mode==='year')||(!GZ.length&&!GZF.length)){GZF=[];return}const L=gzL();ox.save();ox.fillStyle='#f4efe4';
  const hex=r=>{ox.beginPath();for(let k=0;k<6;k++)ox.lineTo(HEX[k][0]*r,HEX[k][1]*r);ox.closePath();ox.fill()};
- const one=(x,y,h,b,a,hd)=>{if(a<.01)return;const c=Math.cos(h),sn=Math.sin(h);ox.setTransform(c,sn,-sn,c,x,y);ox.globalAlpha=.07*a;hex(b*.7);ox.globalAlpha=(.34-.08*hd)*a;hex(b*.4)};
+ const one=(x,y,h,b,a,hd)=>{a*=1-S.grazeClear;if(a<.01)return;const c=Math.cos(h),sn=Math.sin(h);ox.setTransform(c,sn,-sn,c,x,y);ox.globalAlpha=.07*a;hex(b*.7);ox.globalAlpha=(.34-.08*hd)*a;hex(b*.4)};
  for(const s of GZ){if(s.px==null||Math.hypot(s.x-s.px,s.y-s.py)>L*s.th){if(s.px!=null)GZF.push({x:s.px,y:s.py,h:s.ph,b:L*s.s,a:s.pa*s.al,hd:s.hd});
    s.px=s.x;s.py=s.y;s.ph=s.h;s.pa=0;s.th=S.grazeStep*(.6+Math.random()*.8)}
   s.pa+=(1-s.pa)*Math.min(.2,.035/Math.min(1,S.grazeStep));one(s.px,s.py,s.ph,L*s.s,s.pa*s.al,s.hd)}
@@ -1044,7 +1044,7 @@ function loop(now){
 /* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
-const SCALE={carveAt:100,grazeAt:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
+const SCALE={carveAt:100,grazeAt:100,grazeClear:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
 function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
