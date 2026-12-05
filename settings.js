@@ -110,7 +110,7 @@
         { note: "The stages follow wet felting. How each maps to movement is a first guess, to test with Agnete." }] },
       { section: "Free modes", items: [{ widget: "free" }] },
       { section: "Flock", items: [{ chips: ["ctrlFlock"] }, { note: "The wool arriving: loose fibres herd round the body on top of whatever stage or mode is running, then settle and mat into it. G turns it on and off." }] },
-      { section: "Explore", items: [{ widget: "explore" }, { note: "Exploratory readings of wool and felting. E steps through them." }] },
+      { section: "Explore", items: [{ widget: "explore" }, { note: "Readings of wool and felting, from the fleece to the finished piece. E steps through them." }] },
       { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlResW", "ctrlMoth"] }, "ctrlMothBreed", "ctrlMothAmt",
         { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. Shed: rain clings to dense felt and runs downhill along it, wrapping round edges and under, gathering into rivulets and hanging drops; only heavy drops fall from the lowest points; thin or already wet felt soaks it in and darkens. The Info panel (D) shows the % of the start still in the air." }] },
       { section: "Carve", items: [{ chips: ["ctrlCarve"] }, "ctrlCarveAt", "ctrlCarveRand", { note: "When the piece gets too full, movement takes it back. Info (D) shows how felted the canvas is." }] },
@@ -363,7 +363,7 @@
       case "free":
         return MODE_BTN([["fibres", "6 Fibres", "gradient"], ["felt", "7 Felt", "scatter_plot"], ["field", "8 Field", "blur_on"]]);
       case "explore":
-        return MODE_BTN([["staple", "Staple", "gradient"], ["crimp", "Crimp", "gradient"], ["carding", "Carding", "tune"], ["batt", "Batt", "layers"], ["agitate", "Agitation", "scatter_plot"], ["fulling", "Fulling", "contrast"], ["migrate", "Migration", "blur_on"], ["nuno", "Nuno", "layers"], ["resist", "Resist", "contrast"], ["sheep", "Sheep cycle", "tune"]]);
+        return MODE_BTN([["staple", "Staple", "gradient"], ["crimp", "Crimp", "gradient"], ["carding", "Carding", "tune"], ["batt", "Batt", "layers"], ["agitate", "Agitation", "scatter_plot"], ["fulling", "Fulling", "contrast"], ["migrate", "Migration", "blur_on"], ["nuno", "Nuno", "layers"], ["resist", "Resist", "contrast"], ["sheep", "Sheep cycle", "tune"]]) + `<p class="cp-note cp-felt" id="cpExploreNote">Choose one to read about it.</p>`;
       case "camera":
         return (
           `<div class="cp-btns"><button type="button" class="cp-btn" id="cpCamera" title="Track your body and hands with this device's camera. Same as V">Camera on / off</button></div>` +

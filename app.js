@@ -819,6 +819,18 @@ function sheep(sp,pp,grp){joints(sp,pp);if(!sp.length)return;const dt=1/60*S.spe
   if(u>.97){parts=[];if(DN)DN.fill(0)}}}
 const MODES={card,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep};
 const EXPLORE=['staple','crimp','carding','batt','agitate','fulling','migrate','nuno','resist','sheep'];
+// what each Explore reading is about, in terms of the wool and the craft, not the app
+const FELT_NOTE={
+ staple:'A staple is a single lock of fleece: the length the wool grows in the year between shearings. Long staples spin into smooth, strong yarn; short ones tangle quickly and felt into dense cloth. Cheviot grows a springy staple of middling length.',
+ crimp:'Crimp is the natural wave along each fibre. It gives wool its spring and loft, holds air for warmth, and helps the fibres catch on one another. Fine wools carry many small waves, coarse wools a few broad ones.',
+ carding:'Before felting, the washed fleece is opened between toothed cards, by hand or on a drum, until the locks come apart and the fibres lie loose and roughly parallel, ready to be laid out.',
+ batt:'Carded wool comes off the cards as a batt, a thin, even sheet of fibre. A feltmaker lays several, each at right angles to the one before, so the fibres can lock together in every direction.',
+ agitate:'Each wool fibre is covered in tiny overlapping scales, like roof tiles. Warm water and soap lift them, and rubbing makes the fibres creep past one another, root end first. They cannot creep back. That one-way ratchet is how loose wool becomes felt.',
+ fulling:'Once the felt has formed it is fulled: thrown, rolled and pounded until it shrinks, often by a third or more, and turns firm. In Scotland cloth was once waulked by hand around a table, to the rhythm of waulking songs.',
+ migrate:'During felting the fibres travel through the layers. Colours laid separately bleed into one another at their edges, and the surface carries fibre from the layers beneath.',
+ nuno:'Nuno (Japanese for cloth) felting works wool fibres through a fine open fabric such as silk gauze. As the wool shrinks it gathers the cloth into ripples. The technique was developed in Australia in the early 1990s by Polly Stirling and Sachiko Kotaka.',
+ resist:'A resist is a sheet the wool cannot grip, laid between layers. The wool felts around it without joining, and when it is taken out it leaves a hollow. This is how seamless hats, bags, slippers and garments, a robe among them, are made.',
+ sheep:'Felt begins and ends with the flock. Ewes are put to the tup in autumn and lamb in spring; the fleece grows all year and is shorn in early summer. Each fleece is one year of a sheep\'s life.'};
 
 /* ---------- overlay ---------- */
 let lastF=null;
@@ -982,7 +994,7 @@ const AFTER={
 };
 function onPanel(e){const s=FS.byId[e.target.id];readAll();updVals();if(s&&s.after&&e.type==='change')AFTER[s.after]()}
 panel.addEventListener('input',onPanel);panel.addEventListener('change',onPanel);
-function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0]}
+function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0];const en=$('#cpExploreNote');if(en)en.textContent=FELT_NOTE[m]||'Choose one to read about it.'}
 function setSrc(v){S.src=v;const el=$('#ctrlSource');if(el)el.value=v;disp=null;prevS=null}
 panel.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){stT=0;setMode(b.dataset.mode)}});
 const clearAll=()=>AFTER.clear();
