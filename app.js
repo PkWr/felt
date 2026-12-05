@@ -1134,7 +1134,7 @@ if(BAR_UI){const bar=document.createElement('div');bar.id='touchBar';bar.setAttr
  const mk=(id,label,icon,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.innerHTML=`${FS.iconSvg(icon,22)}<span>${label}</span>`;b.addEventListener('click',e=>{e.stopPropagation();fn();showBar()});bar.appendChild(b)};
  mk('tbCamera','Camera','videocam',toggleCamera);
  mk('tbBvh','Motion file','view_in_ar',()=>fileIn.click());
- mk('tbProcess','Process','layers',()=>setInput('ctrlAuto',!S.auto));
+
  mk('tbClear','Clear','restart_alt',clearAll);
  mk('tbControls','Controls','tune',()=>togglePanel());
  mk('tbAbout','About','spot',()=>setAbout(true));
