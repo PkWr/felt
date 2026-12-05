@@ -1465,7 +1465,11 @@ html.show-start #startScreen { display: block; background: #000; --strip-w: 44px
 @media (max-width: 900px) { .start-scroll { --sz: clamp(14px, 3.9vw, 26px); line-height: 1.22; } }
 .start-scroll:focus-visible { outline: 2px solid var(--spot-yellow); outline-offset: -6px; }
 .start-scroll::-webkit-scrollbar { display: none; }
-.start-loop { padding: 14vh calc(9vw + var(--strip-w)) 34vh 9vw; max-width: 46em; }
+/* Same column as the intro on chase.pkwr.co: there the text starts 24px + 5vw in and runs 90vw - 436px wide
+   (the stage beside Chase's 412px panel, less 5vw padding each side); under 900px it is 20px in and 100vw - 40px wide. */
+.start-loop { padding: 14vh 0 34vh calc(24px + 5vw); max-width: none; }
+.start-loop > * { max-width: calc(90vw - 436px); }
+@media (max-width: 900px) { .start-loop { padding-left: 20px; } .start-loop > * { max-width: calc(100vw - 40px); } }
 .start-scroll p { margin: 0 0 1em; font-weight: 300; }
 .start-scroll .start-title { color: var(--spot-yellow); margin: 0 0 1.2em; font-size: max(11px, calc(var(--sz) * .42)); letter-spacing: .08em; text-transform: uppercase; line-height: 1.2; font-weight: 400; }
 .start-loop .start-title:not(:first-child) { margin-top: 3.4em; }
