@@ -64,6 +64,7 @@
     // Body
     { id: "ctrlSource", type: "select", label: "Source", default: "perform", param: "src", after: "source",
       options: [["perform", "Performer in place (synthetic)"], ["camera", "Device camera (body and hands)"], ["synth", "Walker, travelling (synthetic)"], ["bvh", "BVH file"], ["live", "Live feed"]] },
+    { id: "ctrlCamBody", type: "select", label: "Camera tracks", default: "full", param: "camBody", options: [["full", "Full body"], ["upper", "Upper body"]], help: "Upper body: only head, arms, hands and torso lay felt; the legs are folded away and the figure is framed larger. With the camera on, the figure is always kept on screen." },
     { id: "ctrlCamPv", type: "switch", label: "Show camera picture", default: true, param: "campv", after: "campv",
       help: "A small mirrored picture in the corner, so you can see what the tracking sees." },
     { id: "ctrlRobe", type: "chip", label: "R Robe", default: false, param: "robe", help: "A faceted felt robe that follows the body and acts as a lens on the felt behind it, as Spot's 3D forms do. Same as R." },
@@ -124,7 +125,7 @@
       { section: "Dye", items: ["ctrlPal", "ctrlCycle", "ctrlCycleRand", "ctrlCycleSec"] },
     ] },
     { tab: "body", label: "Body", icon: "animation", blocks: [
-      { section: "Motion data", items: ["ctrlSource", { widget: "camera" }, "ctrlCamPv", { widget: "bvh" }] },
+      { section: "Motion data", items: ["ctrlSource", { widget: "camera" }, "ctrlCamBody", "ctrlCamPv", { widget: "bvh" }] },
       { section: "Robe", items: [{ chips: ["ctrlRobe"] }, "ctrlRobeLens", "ctrlRobeFacets", "ctrlRobeFacet", "ctrlRobeFull", "ctrlRobeRim", "ctrlRobeAlpha", "ctrlRobeFringe", { note: "As on Spot's 3D forms: each facet magnifies or bends the felt just behind it. It hangs from the shoulders to the hem and lags like heavy cloth (Robe drag below)." }] },
       { section: "Robe and gesture", items: ["ctrlWander", "ctrlDrag", "ctrlSpread", "ctrlSpeed", "ctrlDist"] },
     ] },
