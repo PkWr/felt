@@ -1460,7 +1460,9 @@ body.drop-on::after { content: "Drop a BVH motion file — nothing is uploaded";
    stage of felting scrolling as a loop. Yellow terms, white text; hover
    pauses it; clicking the text (or Enter) opens the app. */
 html.show-start #startScreen { display: block; background: #000; --strip-w: 44px; }
-.start-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; text-align: left; color: #fff; --sz: clamp(15px, calc((100vw - 18vw - var(--strip-w)) / 34), 28px); font-size: var(--sz); line-height: 1.2; cursor: pointer; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 95%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 95%, transparent); }
+.start-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; text-align: left; color: #fff; --sz: clamp(18px, 2.2vw, 32px); font-size: var(--sz); line-height: 1.25; letter-spacing: -.01em; cursor: pointer; -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 95%, transparent); mask-image: linear-gradient(transparent, #000 9%, #000 95%, transparent); }
+/* Same body size as the intro on chase.pkwr.co: 2.2vw (18–32px), and on narrower screens 3.9vw (14–26px). */
+@media (max-width: 900px) { .start-scroll { --sz: clamp(14px, 3.9vw, 26px); line-height: 1.22; } }
 .start-scroll:focus-visible { outline: 2px solid var(--spot-yellow); outline-offset: -6px; }
 .start-scroll::-webkit-scrollbar { display: none; }
 .start-loop { padding: 14vh calc(9vw + var(--strip-w)) 34vh 9vw; max-width: 46em; }
