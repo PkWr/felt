@@ -181,14 +181,18 @@ async function startCamera(){
  if(CAM.loading||CAM.on)return;CAM.loading=true;msg('Starting the camera…');
  try{
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Error('this browser has no camera access here (it needs https)');
-  CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
+  // widest picture the camera gives: 16:9 at 720p (most webcams crop the sides at 4:3), no browser crop, and the zoom at its minimum
+  CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},aspectRatio:{ideal:16/9},resizeMode:{ideal:'none'},facingMode:'user'},audio:false}).catch(()=>navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false}));
+  try{const tr=CAM.stream.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};if(cp.zoom)await tr.applyConstraints({advanced:[{zoom:cp.zoom.min}]})}catch(e){}
   if(!CAM.video){const v=document.createElement('video');v.id='camPreview';v.muted=true;v.playsInline=true;v.setAttribute('aria-label','Camera picture');document.body.appendChild(v);CAM.video=v}
   CAM.video.srcObject=CAM.stream;await CAM.video.play();
-  if(!CAM.pose){msg('Loading body and hand tracking (about 30 MB, once)…');
+  if(!CAM.pose){msg('Loading body and hand tracking (about 35 MB, once)…');
    const mp=await import(new URL('vendor/mediapipe/vision_bundle.mjs',location.href).href);
    const fs=await mp.FilesetResolver.forVisionTasks(new URL('vendor/mediapipe/wasm',location.href).href);
-   CAM.pose=await mkTask(mp,mp.PoseLandmarker,fs,'vendor/mediapipe/pose_landmarker_lite.task',{numPoses:1});
-   CAM.hands=await mkTask(mp,mp.HandLandmarker,fs,'vendor/mediapipe/hand_landmarker.task',{numHands:2}).catch(()=>null)}
+   // the full model holds on to a body framed close or cut off by the edge better than lite; low thresholds keep part-seen limbs
+   const pt={numPoses:1,minPoseDetectionConfidence:.3,minPosePresenceConfidence:.3,minTrackingConfidence:.3};
+   CAM.pose=await mkTask(mp,mp.PoseLandmarker,fs,'vendor/mediapipe/pose_landmarker_full.task',pt).catch(()=>mkTask(mp,mp.PoseLandmarker,fs,'vendor/mediapipe/pose_landmarker_lite.task',pt));
+   CAM.hands=await mkTask(mp,mp.HandLandmarker,fs,'vendor/mediapipe/hand_landmarker.task',{numHands:2,minHandDetectionConfidence:.35,minHandPresenceConfidence:.35,minTrackingConfidence:.35}).catch(()=>null)}
   CAM.on=true;CAM.last=null;setSrc('camera');camPreview();
   msg('Camera on. Tracking runs on this device: nothing is recorded or sent. Move your arms and hands.');
  }catch(err){msg('Could not start the camera: '+(err.message||err));stopCamera()}
