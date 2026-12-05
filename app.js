@@ -627,12 +627,12 @@ function graze(sp,pp){
   const v=Math.hypot(s.vx,s.vy);if(v>.05*dpr){let a=Math.atan2(s.vy,s.vx)-s.h;a=Math.atan2(Math.sin(a),Math.cos(a));s.h+=a*Math.min(.08,v/dpr*.1)}
   const down=!pack&&fr<.3&&v<.4*dpr;s.hd+=((down?1:0)-s.hd)*.05;s.al+=((gzOut&&(s.x<-2*L||s.x>W+2*L||s.y<-2*L||s.y>H+2*L)?0:1)-s.al)*.03;
   // a grazing sheep crops a hexagon of its own shape and size where it stands, down through the layers
-  if(s.hd>.6){const mx=s.px??s.x,my=s.py??s.y,mh=s.ph??s.h;if(mx>0&&my>0&&mx<W&&my<H&&dAt(mx,my)>.2){const c=cellAt(mx,my);GD[c]+=.008*gzEat;DN[c]*=1-.007*gzEat;
-   const lv=Math.min(5,Math.min(LAY.length,Math.floor(GD[c]/1.5))),r=L*s.s*.4,p=bites[lv];for(let q=0;q<6;q++){const a=mh+q*Math.PI/3,px=mx+Math.cos(a)*r,py=my+Math.sin(a)*r;q?p.lineTo(px,py):p.moveTo(px,py)}p.closePath();nb[lv]++}}}
+  if(s.hd>.6){const mx=s.px??s.x,my=s.py??s.y,mh=s.ph??s.h;if(mx>0&&my>0&&mx<W&&my<H&&dAt(mx,my)>.2){const c=cellAt(mx,my);if(GD[c]<.55){ // grass bitten to the base: each bite thins the felt a little, and a faint stubble always stays
+   GD[c]=1-(1-GD[c])*(1-.004*Math.min(4,gzEat));DN[c]=Math.max(DN[c]*(1-.004*gzEat),.4);
+   const lv=0,r=L*s.s*.4,p=bites[lv];for(let q=0;q<6;q++){const a=mh+q*Math.PI/3,px=mx+Math.cos(a)*r,py=my+Math.sin(a)*r;q?p.lineTo(px,py):p.moveTo(px,py)}p.closePath();nb[lv]++}}}}
  if(gzOut){GZ=GZ.filter(s=>s.x>-10*L&&s.x<W+10*L&&s.y>-10*L&&s.y<H+10*L&&!(s.al<.02&&(s.x<0||s.x>W||s.y<0||s.y>H)));if(!GZ.length){gzOut=false;gzRest=60*8;if(S.grazeRand)gzAt=.5+Math.random()*.45}}
  const bg=PAL[S.pal].bg;
- for(let lv=0;lv<6;lv++){if(!nb[lv])continue;const src=LAY[LAY.length-1-lv];ax.save();ax.clip(bites[lv]);ax.globalAlpha=.08*Math.min(3,gzEat);
-  if(src)ax.drawImage(src,0,0,W,H);else{ax.fillStyle=bg;ax.fillRect(0,0,W,H)}ax.restore()}
+ if(nb[0]){ax.save();ax.clip(bites[0]);ax.globalAlpha=.004*Math.min(4,gzEat);ax.fillStyle=bg;ax.fillRect(0,0,W,H);ax.restore()}
  ax.globalAlpha=1;
 }
 // sheep as geometry: a soft pale hexagon each. They are not drawn travelling: each stays where it was seen,
@@ -848,8 +848,8 @@ function year(sp,pp,grp){if(!sp.length||!DN)return;gzYr=true;yrT=(yrT+1/60*S.spe
  if(ph===0){gzGoal=[cx,cy];feltMode(sp,pp,grp,.3)}
  else if(ph===1)feltMode(sp,pp,grp,.5);
  else if(ph===2)feltMode(sp,pp,grp,.6+u*1.4);
- else{ax.globalAlpha=.006;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1;if(DN)for(let i=0;i<DN.length;i++)DN[i]*=.995;
-  if(u>.8&&!gzOut)gzLeave();if(u>.985){parts=[];if(DN)DN.fill(0)}}
+ else{if(DN)for(let i=0;i<DN.length;i++)DN[i]=Math.max(.4,DN[i]*.997);
+  if(u>.8&&!gzOut)gzLeave();if(u>.985)parts=[]}
  graze(sp,pp)}
 const MODES={card:carding,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep,year};
 const EXPLORE=['staple','crimp','batt','agitate','fulling','migrate','nuno','resist'];
