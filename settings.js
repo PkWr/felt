@@ -41,7 +41,7 @@
     { id: "ctrlCarveRand", showIf: "ctrlCarve", type: "switch", label: "Random threshold", default: false, param: "carveRand", help: "Each time, carving starts at a new random level between 30% and 95%." },
     { id: "ctrlGraze", type: "chip", label: "B Graze", default: false, param: "graze", help: "Once the canvas is felted past the threshold, a flock comes in and grazes it like grass: spreading out to eat, then packing to move on, startled by fast gestures. Their bites crop the felt layer by layer; they leave when it is cropped back or after a minute. Same as B." },
     { id: "ctrlGrazeAt", showIf: "ctrlGraze", type: "range", label: "Graze above", min: 10, max: 100, step: 1, default: 80, int: true, format: "percent", param: "grazeAt", help: "How much of the canvas must be felted before the flock comes in." },
-    { id: "ctrlGrazeN", showIf: "ctrlGraze", type: "range", label: "Flock size", min: 4, max: 60, step: 1, default: 24, int: true, param: "grazeN", help: "How many sheep come in." },
+    { id: "ctrlGrazeN", showIf: "ctrlGraze", type: "range", label: "Flock size", min: 4, max: 200, step: 1, default: 24, int: true, param: "grazeN", help: "How many sheep come in." },
     { id: "ctrlGrazeStep", showIf: "ctrlGraze", type: "range", label: "Reappear every", min: 0.2, max: 12, step: 0.1, default: 1.1, format: "times", param: "grazeStep", help: "How far a sheep moves before it fades and reappears where it now is, in body lengths. Low: they reappear often and the flock almost glides. High: they appear seldom, in long still beats." },
     { id: "ctrlGrazeClear", showIf: "ctrlGraze", type: "range", label: "Sheep transparency", min: 0, max: 95, step: 1, default: 0, int: true, format: "percent", param: "grazeClear", help: "How see-through the sheep are, from as they are now to almost invisible." },
     { id: "ctrlGrazeRand", showIf: "ctrlGraze", type: "switch", label: "Random threshold", default: false, param: "grazeRand", help: "Each time, the flock comes in at a new random level between 50% and 95%." },
@@ -113,8 +113,8 @@
       { section: "Free modes", items: [{ widget: "free" }] },
       { section: "Flock", items: [{ chips: ["ctrlFlock", "ctrlGraze"] }, "ctrlGrazeAt", "ctrlGrazeN", "ctrlGrazeStep", "ctrlGrazeClear", "ctrlGrazeRand", { widget: "flock" }, { note: "The sheep behind the felt. G Flock: loose fibres herd round the body and mat into whatever is running. B Graze: when the felt is full, a flock grazes it back. Sheep cycle and Flock year are modes: the year told in fibre, and told with the flock." }] },
       { section: "Explore", items: [{ widget: "explore" }, { note: "Readings of wool and felting, from the fleece to the finished piece. E steps through them." }] },
-      { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlResW", "ctrlMoth"] }, "ctrlMothBreed", "ctrlMothAmt",
-        { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. Shed: rain clings to dense felt and runs downhill along it, wrapping round edges and under, gathering into rivulets and hanging drops; only heavy drops fall from the lowest points; thin or already wet felt soaks it in and darkens. The Info panel (D) shows the % of the start still in the air." }] },
+      { section: "Resistance", items: [{ chips: ["ctrlResK", "ctrlResL", "ctrlMoth"] }, "ctrlMothBreed", "ctrlMothAmt",
+        { note: "Switch on any together; they run on top of the stage or mode above. Keratin: odour drifts and is wafted by gestures, and the felt binds it. Lanolin: bacteria multiply in open air but not inside the felt. The Info panel (D) shows the % of the start still in the air." }] },
       { section: "Carve", items: [{ chips: ["ctrlCarve"] }, "ctrlCarveAt", "ctrlCarveRand", { note: "When the piece gets too full, movement takes it back. Info (D) shows how felted the canvas is." }] },
       { section: "Process", items: ["ctrlAuto", "ctrlStageSec", "ctrlKeep", "ctrlFade", "ctrlDens"] },
     ] },
@@ -366,7 +366,7 @@
       case "flock":
         return MODE_BTN([["sheep", "Sheep cycle", "tune"], ["year", "Flock year", "scatter_plot"]]) + `<p class="cp-note cp-felt" id="cpFlockNote"></p>`;
       case "explore":
-        return MODE_BTN([["staple", "Staple", "gradient"], ["crimp", "Crimp", "gradient"], ["batt", "Batt", "layers"], ["agitate", "Agitation", "scatter_plot"], ["fulling", "Fulling", "contrast"], ["migrate", "Migration", "blur_on"], ["nuno", "Nuno", "layers"], ["resist", "Resist", "contrast"]]) + `<p class="cp-note cp-felt" id="cpExploreNote">Choose one to read about it.</p>`;
+        return MODE_BTN([["staple", "Staple", "gradient"], ["crimp", "Crimp", "gradient"], ["batt", "Batt", "layers"], ["agitate", "Agitation", "scatter_plot"], ["fulling", "Fulling", "contrast"], ["migrate", "Migration", "blur_on"], ["nuno", "Nuno", "layers"], ["resist", "Resist", "contrast"], ["shear", "Shear", "blur_on"]]) + `<p class="cp-note cp-felt" id="cpExploreNote">Choose one to read about it.</p>`;
       case "camera":
         return (
           `<div class="cp-btns"><button type="button" class="cp-btn" id="cpCamera" title="Track your body and hands with this device's camera. Same as V">Camera on / off</button></div>` +
@@ -400,7 +400,7 @@
         return (
           `<dl class="cp-keys">` +
           [["V", "Camera on / off"], ["Z", "Zoom 1× / 2× / 4×"], ["C", "Controls"], ["P", "Pause / resume"], ["A", "Run the process"], ["X", "Clear the piece"], ["K", "Skeleton"],
-            ["F", "Fullscreen"], ["H", "Hide felt"], ["R", "Robe on / off"], ["M", "Moths on / off"], ["D", "Info panel"], ["1–8, G, E", "Stages and modes; G Flock on / off, E next Explore mode"], ["⇧ 1–9", "Scenes"], ["9, 0, W, S", "Keratin, Lanolin, Shed, Sound on / off"]]
+            ["F", "Fullscreen"], ["H", "Hide felt"], ["R", "Robe on / off"], ["M", "Moths on / off"], ["D", "Info panel"], ["1–8, G, E", "Stages and modes; G Flock on / off, E next Explore mode"], ["⇧ 1–9", "Scenes"], ["9, 0, S", "Keratin, Lanolin, Sound on / off"]]
             .map(([k, l]) => `<dt><kbd>${k}</kbd></dt><dd>${l}</dd>`).join("") +
           `</dl>`
         );

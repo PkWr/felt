@@ -15,7 +15,7 @@ const TAU=Math.PI*2;
 let dyeK=null,cyLen=12;const DYES=['undyed','madder','onion','weld','walnut','cochineal','lichen','logwood','indigo','oakgall'],dye=()=>PAL[dyeK||S.pal].c;
 const msg=t=>{const el=$('#cpBvhStatus');if(el)el.textContent=t;const w=$('#diagWarning');if(w){w.textContent=t;w.classList.toggle('hidden',!/Could not/.test(t))}};
 
-function clearArt(){ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);parts=[];if(DN)DN.fill(0);OD=[];if(WT)WT.fill(0);WD=[];wStat=[0,0];}
+function clearArt(){ax.globalAlpha=1;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);parts=[];if(DN)DN.fill(0);OD=[];if(WT)WT.fill(0);WD=[];wStat=[0,0];SHP=null;SHF=[];}
 /* ---------- stage profiles (as Spot): desktop fits the window; phone and igloo are fixed sizes ---------- */
 const Q=new URLSearchParams(location.search);
 const TOUCH=matchMedia('(pointer: coarse)').matches;
@@ -339,6 +339,7 @@ const STAGES={card:['Card','Sweeping movement combs the fleece: each place takes
  fulling:['Fulling','Explore: gestures that keep returning to one spot draw the felt in and shrink it.'],
  migrate:['Migration','Explore: each part of the body lays its own dye, and movement bleeds them together.'],
  nuno:['Nuno','Explore: the body outline is a fine cloth; drifting fibres that touch it grip.'],
+ shear:['Shear','Explore: fast limbs are blades; the felt they pass is cut away and falls, gathering in a soft heap at the foot of the page.'],
  resist:['Resist','Explore: a held pose blocks felting, leaving a void.'],
  year:['Flock year','the Graze flock through the year: two flocks meet, lambs join, the felt grows, and the flock crops it back.'],
  sheep:['Sheep','tupping, lambing, growing and shearing; the cycle clears and begins again.']};
@@ -851,8 +852,37 @@ function year(sp,pp,grp){if(!sp.length||!DN)return;gzYr=true;yrT=(yrT+1/60*S.spe
  else{if(DN)for(let i=0;i<DN.length;i++)DN[i]=Math.max(.4,DN[i]*.997);
   if(u>.8&&!gzOut)gzLeave();if(u>.985)parts=[]}
  graze(sp,pp)}
-const MODES={card:carding,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep,year};
-const EXPLORE=['staple','crimp','batt','agitate','fulling','migrate','nuno','resist'];
+/* Shear: the fast-moving limbs are blades. Where one passes over felt, a lock is cut away there (the felt thins to
+   the ground) and its fibre falls: weighted, swaying, turning as it drops, and settles at the foot of the page,
+   where the fallen wool builds into a soft heap that slumps sideways as it grows. */
+let SHF=[],SHP=null,shC=0;
+function shear(sp,pp){joints(sp,pp);const bg=PAL[S.pal].bg,bgc=parseInt(bg.slice(1),16),bs=(bgc>>16)+(bgc>>8&255)+(bgc&255),cw=4*dpr,nc=Math.ceil(W/cw)+1;if(!SHP||SHP.length!==nc)SHP=new Float32Array(nc);
+ const cut=new Path2D();let nc0=0,reads=0;
+ for(let i=0;i<sp.length;i++){const v=JS.v[i];if(v<1.2)continue;const b=sp[i];if(DN&&dAt(b[0],b[1])<.4)continue;
+  const r=Math.min(26,6+v*.8)*dpr;cut.moveTo(b[0]+r,b[1]);cut.arc(b[0],b[1],r,0,TAU);nc0++;if(DN){const c=cellAt(b[0],b[1]);DN[c]*=.94}
+  let k=Math.min(6,v*.45);if(Math.random()<k%1)k++;for(let j=0;j<(k|0)&&SHF.length<900;j++){const x=b[0]+(Math.random()-.5)*r*1.6,y=b[1]+(Math.random()-.5)*r*1.6;let col=dye()[Math.random()*4|0];
+   if(reads<8&&x>0&&y>0&&x<W&&y<H){reads++;const d=ax.getImageData(x|0,y|0,1,1).data;if(d[0]+d[1]+d[2]<bs+60)continue;col=`rgb(${Math.min(255,d[0]*1.2)|0},${Math.min(255,d[1]*1.2)|0},${Math.min(255,d[2]*1.2)|0})`}
+   SHF.push({x,y,vx:JS.vx[i]*.15+(Math.random()-.5)*dpr,vy:JS.vy[i]*.1-Math.random()*dpr,a:Math.random()*TAU,va:(Math.random()-.5)*.08,l:(8+Math.random()*22)*dpr,cu:(Math.random()-.5)*1.4,col,ph:Math.random()*TAU})}}
+ // the fleece also comes away on its own, a lock at a time, wherever the felt is thick
+ let fell=0;
+ for(let t=0;t<14&&fell<3&&SHF.length<900;t++){const x=Math.random()*W,y=Math.random()*H*.85;const d=ax.getImageData(x|0,y|0,1,1).data;if(d[0]+d[1]+d[2]<bs+60)continue;fell++;
+  const r=(5+Math.random()*7)*dpr;cut.moveTo(x+r,y);cut.arc(x,y,r,0,TAU);nc0++;if(DN)DN[cellAt(x,y)]*=.97;
+  SHF.push({x,y,vx:(Math.random()-.5)*.4*dpr,vy:0,a:Math.random()*TAU,va:(Math.random()-.5)*.05,l:(10+Math.random()*24)*dpr,cu:(Math.random()-.5)*1.4,col:`rgb(${Math.min(255,d[0]*1.2)|0},${Math.min(255,d[1]*1.2)|0},${Math.min(255,d[2]*1.2)|0})`,ph:Math.random()*TAU})}
+ if(nc0){ax.save();ax.clip(cut);ax.globalAlpha=.12;ax.fillStyle=bg;ax.fillRect(0,0,W,H);ax.restore()}
+ // falling locks: gravity, air resistance and a slow sway; on landing they are laid into the heap
+ const g=.045*dpr;ax.lineWidth=.6*dpr;
+ for(const f of SHF){f.vy+=g;f.vx+=Math.sin(T*1.3+f.ph)*.02*dpr;f.vx*=.985;f.vy*=.985;f.x+=f.vx;f.y+=f.vy;f.a+=f.va+f.vx*.004;
+  if(f.x<0)f.x+=W;if(f.x>=W)f.x-=W;const ci=Math.min(nc-1,Math.max(0,f.x/cw|0)),top=H-SHP[ci];
+  if(f.y>=top-2*dpr){f.dead=1;ax.globalAlpha=.75;ax.strokeStyle=f.col;const a=(Math.random()-.5)*.5+(Math.random()<.5?0:Math.PI),y=top-Math.random()*3*dpr;
+   ax.beginPath();ax.moveTo(f.x-Math.cos(a)*f.l/2,y-Math.sin(a)*f.l*.15);ax.quadraticCurveTo(f.x,y-f.cu*4*dpr,f.x+Math.cos(a)*f.l/2,y+Math.sin(a)*f.l*.15);ax.stroke();
+   const w=Math.max(1,f.l/cw/2|0);for(let k=-w;k<=w;k++){const j=ci+k;if(j>=0&&j<nc)SHP[j]=Math.min(H*.3,SHP[j]+.7*dpr*(1-Math.abs(k)/(w+1)))}}}
+ SHF=SHF.filter(f=>!f.dead);ax.globalAlpha=1;
+ if(++shC%4===0)for(let j=1;j<nc;j++){const d=SHP[j]-SHP[j-1];if(Math.abs(d)>2*dpr){const m=d*.25;SHP[j]-=m;SHP[j-1]+=m}} // the heap slumps
+}
+function drawShear(){if(S.mode!=='shear'||!SHF.length){if(S.mode!=='shear')SHF=[];return}ox.lineWidth=.7*dpr;ox.globalAlpha=.8;
+ for(const f of SHF){const c=Math.cos(f.a),s=Math.sin(f.a),h=f.l/2;ox.strokeStyle=f.col;ox.beginPath();ox.moveTo(f.x-c*h,f.y-s*h);ox.quadraticCurveTo(f.x-s*f.cu*5*dpr,f.y+c*f.cu*5*dpr,f.x+c*h,f.y+s*h);ox.stroke()}ox.globalAlpha=1}
+const MODES={card:carding,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,shear,sheep,year};
+const EXPLORE=['staple','crimp','batt','agitate','fulling','migrate','nuno','resist','shear'];
 // what each Explore reading is about, in terms of the wool and the craft, not the app
 const FELT_NOTE={
  staple:'A staple is a single lock of fleece: the length the wool grows in the year between shearings. Long staples spin into smooth, strong yarn; short ones tangle quickly and felt into dense cloth. Cheviot grows a springy staple of middling length.',
@@ -863,6 +893,7 @@ const FELT_NOTE={
  fulling:'Once the felt has formed it is fulled: thrown, rolled and pounded until it shrinks, often by a third or more, and turns firm. In Scotland cloth was once waulked by hand around a table, to the rhythm of waulking songs.',
  migrate:'During felting the fibres travel through the layers. Colours laid separately bleed into one another at their edges, and the surface carries fibre from the layers beneath.',
  nuno:'Nuno (Japanese for cloth) felting works wool fibres through a fine open fabric such as silk gauze. As the wool shrinks it gathers the cloth into ripples. The technique was developed in Australia in the early 1990s by Polly Stirling and Sachiko Kotaka.',
+ shear:'Shearing takes the year\'s fleece off in one piece, close to the skin, so that it falls away whole. The shorn fleece lands on the boards, is skirted of its dirty edges and rolled, and the loose locks that fall are swept into a pile at the shearer\'s feet.',
  resist:'A resist is a sheet the wool cannot grip, laid between layers. The wool felts around it without joining, and when it is taken out it leaves a hollow. This is how seamless hats, bags, slippers and garments, a robe among them, are made.',
  year:'A flock is never one crowd: it is made of small groups, a ewe with her lambs, companions who keep together. Through the year they meet at tupping, grow at lambing, graze the summer through, and crop the pasture back to the ground before it grows again.',
  sheep:'Felt begins and ends with the flock. Ewes are put to the tup in autumn and lamb in spring; the fleece grows all year and is shorn in early summer. Each fleece is one year of a sheep\'s life.'};
@@ -871,7 +902,7 @@ const FELT_NOTE={
 let lastF=null;
 function overlay(){
  art.style.visibility=S.hideFelt?'hidden':'';
- ox.clearRect(0,0,W,H);drawFlock();drawGraze();drawMoths();drawOdour();drawRain();if(!S.skel||!lastF)return;
+ ox.clearRect(0,0,W,H);drawFlock();drawGraze();drawShear();drawMoths();drawOdour();drawRain();if(!S.skel||!lastF)return;
  const{F,sp}=lastF,P=dye(),n=F.pts.length;
  ox.strokeStyle=P[1];ox.fillStyle=P[1];ox.globalAlpha=.75;ox.lineWidth=1.2*dpr;ox.beginPath();
  // a bone that crosses an edge that wraps (top and bottom with height wander, the sides in the 360° view) is drawn
@@ -1024,7 +1055,7 @@ function loop(now){
   const sp=all.map(proj);pull(sp);const grp=F.group.concat(hem.map(()=>3));
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
   MP=F.parent;if(!(S.carve&&cvOn))MODES[S.mode](sp,prevS,grp); // while carving, the body only takes away
-  if((S.resK||S.resL||S.resW||S.resS||S.moth||S.carve||S.graze||S.mode==='year')&&!(S.carve&&cvOn))layDN(sp,prevS);
+  if((S.resK||S.resL||S.resW||S.resS||S.moth||S.carve||S.graze||S.mode==='year'||S.mode==='shear')&&!(S.carve&&cvOn))layDN(sp,prevS);
   if((S.moth||S.carve||S.graze)&&((layT+=dt)>20||!LAY.length))snapLayer(); // a new layer copy every 20 s (and at each dye change)
   if(S.carve)carve(sp,prevS);else{cvOn=false;cvAt=null}
   if(S.graze&&S.mode!=='year')graze(sp,prevS);else if(S.mode!=='year'&&(GZ.length||gzOn||gzYr)){GZ=[];gzOn=false;gzOut=false;gzAt=null;gzYr=false;gzEat=1;yrP=-1}
@@ -1045,7 +1076,7 @@ function loop(now){
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
 const SCALE={carveAt:100,grazeAt:100,grazeClear:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
-function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}}
+function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}S.resW=false}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
 const AFTER={
@@ -1186,7 +1217,7 @@ addEventListener('keydown',e=>{
  if(k==='c')togglePanel();else if(k==='p'||k===' '){e.preventDefault();togglePause()}else if(k==='a')setInput('ctrlAuto',!S.auto);
  else if(k==='x')clearAll();else if(k==='k')setInput('ctrlSkel',!S.skel);else if(k==='h')setInput('ctrlHideFelt',!S.hideFelt);else if(k==='r')setInput('ctrlRobe',!S.robe);else if(k==='m')setInput('ctrlMoth',!S.moth);else if(k==='b')setInput('ctrlGraze',!S.graze);else if(k==='f')fullscreen();else if(k==='d')toggleDiag();else if(k==='v')toggleCamera();else if(k==='z'){const zz=[1,2,4];setInput('ctrlZoom',zz[(zz.indexOf(+S.zoom)+1)%3]||1)}
  else if(k==='escape'){togglePanel(false);if(about)setAbout(false)}
- else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='w')setInput('ctrlResW',!S.resW);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g')setInput('ctrlFlock',!S.flk);else if(k==='e'){stT=0;setMode(EXPLORE[(EXPLORE.indexOf(S.mode)+1)%EXPLORE.length])}
+ else if(k==='9')setInput('ctrlResK',!S.resK);else if(k==='0')setInput('ctrlResL',!S.resL);else if(k==='s')setInput('ctrlResS',!S.resS);else if(/^[1-8]$/.test(k)){stT=0;setMode(KEYMODES[+k-1])}else if(k==='g')setInput('ctrlFlock',!S.flk);else if(k==='e'){stT=0;setMode(EXPLORE[(EXPLORE.indexOf(S.mode)+1)%EXPLORE.length])}
 });
 
 /* Mouse wheel over the picture zooms too. */
