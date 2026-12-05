@@ -856,12 +856,19 @@ function year(sp,pp,grp){if(!sp.length||!DN)return;gzYr=true;yrT=(yrT+1/60*S.spe
    the ground) and its fibre falls: weighted, swaying, turning as it drops, and settles at the foot of the page,
    where the fallen wool builds into a soft heap that slumps sideways as it grows. */
 let SHF=[],SHP=null,shC=0;
-function shear(sp,pp){joints(sp,pp);const bg=PAL[S.pal].bg,bgc=parseInt(bg.slice(1),16),bs=(bgc>>16)+(bgc>>8&255)+(bgc&255),cw=4*dpr,nc=Math.ceil(W/cw)+1;if(!SHP||SHP.length!==nc)SHP=new Float32Array(nc);
+let shOn=false,shAt=null,shCov=0,shK=0,shF=0;
+function shear(sp,pp,grp){joints(sp,pp);
+ // like Graze, shearing waits for a full fleece: below the threshold the body felts as usual; past it the nib
+ // starts to cut (easing in), and it stops again once the felt falls 12 points under
+ if(shAt==null||!S.shearRand)shAt=S.shearRand?(shAt??.5+Math.random()*.45):S.shearAt;
+ if(++shF%15===0&&DN){let m=0;for(let i=0;i<DN.length;i++)m+=Math.min(1,DN[i]/3);shCov=m/DN.length;
+  if(!shOn&&shCov>shAt)shOn=true;else if(shOn&&shCov<shAt-.12){shOn=false;if(S.shearRand)shAt=.5+Math.random()*.45}}
+ shK+=((shOn?1:0)-shK)*.02;if(shK<.5&&grp)feltMode(sp,pp,grp);const bg=PAL[S.pal].bg,bgc=parseInt(bg.slice(1),16),bs=(bgc>>16)+(bgc>>8&255)+(bgc&255),cw=4*dpr,nc=Math.ceil(W/cw)+1;if(!SHP||SHP.length!==nc)SHP=new Float32Array(nc);
  const cut=new Path2D();let nc0=0,reads=0;
  // each limb is a broad-edged nib held at a set angle: it cuts the full nib width moving across it and only a
  // hairline moving along it, as an italic pen does; the cut is the band the nib sweeps between frames
  const na=-S.nibA*Math.PI/180,nx=Math.cos(na)*S.nibW*dpr/2,ny=Math.sin(na)*S.nibW*dpr/2;
- for(let i=0;i<sp.length;i++){const v=JS.v[i];if(v<1.2)continue;const b=sp[i],a=pp&&pp[i];if(!a||!ok(a,b))continue;if(DN&&dAt(b[0],b[1])<.4)continue;
+ for(let i=0;shK>.05&&i<sp.length;i++){const v=JS.v[i];if(v<1.2)continue;const b=sp[i],a=pp&&pp[i];if(!a||!ok(a,b))continue;if(DN&&dAt(b[0],b[1])<.4)continue;
   const mx=b[0]-a[0],my=b[1]-a[1],wide=Math.abs(mx*ny-my*nx)/(Math.hypot(mx,my)*Math.hypot(nx,ny)||1);
   cut.moveTo(a[0]-nx,a[1]-ny);cut.lineTo(a[0]+nx,a[1]+ny);cut.lineTo(b[0]+nx,b[1]+ny);cut.lineTo(b[0]-nx,b[1]-ny);cut.closePath();nc0++;if(DN){const c=cellAt(b[0],b[1]);DN[c]*=1-.06*wide}
   const r=Math.max(2*dpr,S.nibW*dpr/2*wide);let k=Math.min(6,v*.45*(.2+wide)*Math.min(2,S.nibW/18));if(Math.random()<k%1)k++;for(let j=0;j<(k|0)&&SHF.length<900;j++){const x=b[0]+(Math.random()-.5)*r*1.6,y=b[1]+(Math.random()-.5)*r*1.6;let col=dye()[Math.random()*4|0];
@@ -869,10 +876,10 @@ function shear(sp,pp){joints(sp,pp);const bg=PAL[S.pal].bg,bgc=parseInt(bg.slice
    SHF.push({x,y,vx:JS.vx[i]*.15+(Math.random()-.5)*dpr,vy:JS.vy[i]*.1-Math.random()*dpr,a:Math.random()*TAU,va:(Math.random()-.5)*.08,l:(8+Math.random()*22)*dpr,cu:(Math.random()-.5)*1.4,col,ph:Math.random()*TAU})}}
  // the fleece also comes away on its own, a lock at a time, wherever the felt is thick
  let fell=0;
- for(let t=0;S.shLoose&&t<14&&fell<3&&SHF.length<900;t++){const x=Math.random()*W,y=Math.random()*H*.85;const d=ax.getImageData(x|0,y|0,1,1).data;if(d[0]+d[1]+d[2]<bs+60)continue;fell++;
+ for(let t=0;S.shLoose&&shOn&&t<14&&fell<3&&SHF.length<900;t++){const x=Math.random()*W,y=Math.random()*H*.85;const d=ax.getImageData(x|0,y|0,1,1).data;if(d[0]+d[1]+d[2]<bs+60)continue;fell++;
   const r=(5+Math.random()*7)*dpr;cut.moveTo(x+r,y);cut.arc(x,y,r,0,TAU);nc0++;if(DN)DN[cellAt(x,y)]*=.97;
   SHF.push({x,y,vx:(Math.random()-.5)*.4*dpr,vy:0,a:Math.random()*TAU,va:(Math.random()-.5)*.05,l:(10+Math.random()*24)*dpr,cu:(Math.random()-.5)*1.4,col:`rgb(${Math.min(255,d[0]*1.2)|0},${Math.min(255,d[1]*1.2)|0},${Math.min(255,d[2]*1.2)|0})`,ph:Math.random()*TAU})}
- if(nc0){ax.save();ax.clip(cut);ax.globalAlpha=.4;ax.fillStyle=bg;ax.fillRect(0,0,W,H);ax.restore()}
+ if(nc0){ax.save();ax.clip(cut);ax.globalAlpha=.4*Math.max(shK,S.shLoose?1:0);ax.fillStyle=bg;ax.fillRect(0,0,W,H);ax.restore()}
  // falling locks: gravity, air resistance and a slow sway. On landing a lock does not lie down flat: it lands on
  // whatever is already there at the angle it fell, and if the heap is steeper there than wool will stand, it slides
  // and tumbles down the slope, turning as it goes, until it lodges. Only then is it laid into the heap, at the
@@ -1091,7 +1098,7 @@ function loop(now){
 /* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
-const SCALE={carveAt:100,grazeAt:100,grazeClear:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
+const SCALE={shearAt:100,carveAt:100,grazeAt:100,grazeClear:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
 function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}S.resW=false}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
@@ -1135,7 +1142,7 @@ let frames=0,fpsT=performance.now();
 function info(F){
  $('#diagSource').textContent=F.info;
  $('#diagProcess').textContent=S.auto?`${STAGES[S.mode][0]}, next in ${Math.max(0,Math.ceil((S.stageSec-stT)/S.speed))} s`:'off';
- $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.carve?` · ${cvOn?'carving':'carve'} at ${Math.round(100*(cvAt??S.carveAt))}%, felted ${Math.round(100*cvCov)}%`:'')+(S.graze?` · ${gzOut?'flock leaving':GZ.length?`grazing, ${GZ.length} sheep${gzPh==='pack'?' moving':''}`:'graze'} at ${Math.round(100*(gzAt??S.grazeAt))}%, felted ${Math.round(100*gzCov)}%`:'')+(S.moth?` · moths ${moStat[0]}, larvae ${moStat[1]}`:'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz, canvas ${Math.round(100*sndM)}% felted`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
+ $('#diagMode').textContent=STAGES[S.mode][0]+(S.resK&&odN?` · odour in the air ${Math.round(100*odStat[0])}%`:'')+(S.resL&&baN?` · bacteria ${Math.round(100*odStat[1])}%`:'')+(S.flk?' · flock':'')+(S.mode==='shear'?` · ${shOn?'shearing':'shear'} at ${Math.round(100*(shAt??S.shearAt))}%, felted ${Math.round(100*shCov)}%`:'')+(S.carve?` · ${cvOn?'carving':'carve'} at ${Math.round(100*(cvAt??S.carveAt))}%, felted ${Math.round(100*cvCov)}%`:'')+(S.graze?` · ${gzOut?'flock leaving':GZ.length?`grazing, ${GZ.length} sheep${gzPh==='pack'?' moving':''}`:'graze'} at ${Math.round(100*(gzAt??S.grazeAt))}%, felted ${Math.round(100*gzCov)}%`:'')+(S.moth?` · moths ${moStat[0]}, larvae ${moStat[1]}`:'')+(S.resS&&AU?` · sound ${Math.round(AU.lp.frequency.value)} Hz, canvas ${Math.round(100*sndM)}% felted`:'')+(S.resW&&(wStat[0]+wStat[1])>1?` · rain shed ${Math.round(100*wStat[0]/(wStat[0]+wStat[1]))}%, soaked in ${Math.round(100*wStat[1]/(wStat[0]+wStat[1]))}%`:'');
  $('#diagDye').textContent=(dyeK||S.pal)+(S.cycle?', cycling':'');
  const now=performance.now();if(now-fpsT>1000){$('#diagFps').textContent=Math.round(frames*1000/(now-fpsT))+' fps';frames=0;fpsT=now}
 }
