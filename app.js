@@ -856,7 +856,7 @@ function year(sp,pp,grp){if(!sp.length||!DN)return;gzYr=true;yrT=(yrT+1/60*S.spe
    the ground) and its fibre falls: weighted, swaying, turning as it drops, and settles at the foot of the page,
    where the fallen wool builds into a soft heap that slumps sideways as it grows. */
 let SHF=[],SHP=null,shC=0;
-let SHPEN=[],shOn=false,shAt=null,shCov=0,shK=0,shF=0;
+let SHDIR=[],SHPEN=[],shOn=false,shAt=null,shCov=0,shK=0,shF=0;
 function shear(sp,pp,grp){joints(sp,pp);
  // like Graze, shearing waits for a full fleece: below the threshold the body felts as usual; past it the nib
  // starts to cut (easing in), and it stops again once the felt falls 12 points under
@@ -868,15 +868,24 @@ function shear(sp,pp,grp){joints(sp,pp);
  // each limb is a broad-edged nib held at a set angle: it cuts the full nib width moving across it and only a
  // hairline moving along it, as an italic pen does; the cut is the band the nib sweeps between frames
  const na=-S.nibA*Math.PI/180,nx=Math.cos(na)*S.nibW*dpr/2,ny=Math.sin(na)*S.nibW*dpr/2;
- for(let i=0;shK>.05&&i<sp.length;i++){const v=JS.v[i];let b=sp[i],a=pp&&pp[i];
+ for(let i=0;shK>.05&&i<sp.length;i++){const v=JS.v[i];let b=sp[i],a=pp&&pp[i],arc=null;
   // Fraktur: the pen goes point to point. It waits until the limb is a segment's length away, then cuts one
   // straight stroke there, its direction snapped to the nearest 45 degrees, so curves come out broken and faceted
   if(S.shStroke==='fraktur'){const A=SHPEN[i],sg=S.shSeg*dpr;if(!A||Math.hypot(b[0]-A[0],b[1]-A[1])>W*.4){SHPEN[i]=b.slice();continue}
-   const dx=b[0]-A[0],dy=b[1]-A[1],dd=Math.hypot(dx,dy);if(dd<sg)continue;const q=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4);
-   a=A;b=[A[0]+Math.cos(q)*dd,A[1]+Math.sin(q)*dd];SHPEN[i]=b}
+   const dx=b[0]-A[0],dy=b[1]-A[1],dd=Math.hypot(dx,dy);if(dd<sg)continue;let q=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4);
+   a=A;b=[A[0]+Math.cos(q)*dd,A[1]+Math.sin(q)*dd];
+   // where the stroke turns, the pen may instead cut a compass arc: a fixed radius, turning from the old
+   // heading by 45 or 90 degrees, so the bowl is round but constructed, and meets the straights at a break
+   const h0=SHDIR[i];let d=h0==null?0:Math.atan2(Math.sin(q-h0),Math.cos(q-h0));
+   if(Math.abs(d)>.1&&Math.random()<S.shArc){d=Math.sign(d)*Math.min(Math.PI/2,Math.abs(d));const R=dd/Math.abs(d)*.9,sg2=Math.sign(d),
+     nx_=-Math.sin(h0)*sg2,ny_=Math.cos(h0)*sg2,C=[A[0]+nx_*R,A[1]+ny_*R],vx0=A[0]-C[0],vy0=A[1]-C[1];arc=[];
+     for(let t=0;t<=6;t++){const ph=d*t/6,c=Math.cos(ph),s_=Math.sin(ph);arc.push([C[0]+vx0*c-vy0*s_,C[1]+vx0*s_+vy0*c])}
+     b=arc[6];q=h0+d}
+   SHDIR[i]=q;SHPEN[i]=b}
   else if(v<1.2)continue;if(!a||!ok(a,b))continue;if(DN&&dAt(b[0],b[1])<.4)continue;
   const mx=b[0]-a[0],my=b[1]-a[1],wide=Math.abs(mx*ny-my*nx)/(Math.hypot(mx,my)*Math.hypot(nx,ny)||1);
-  cut.moveTo(a[0]-nx,a[1]-ny);cut.lineTo(a[0]+nx,a[1]+ny);cut.lineTo(b[0]+nx,b[1]+ny);cut.lineTo(b[0]-nx,b[1]-ny);cut.closePath();nc0++;if(DN){const c=cellAt(b[0],b[1]);DN[c]*=1-.06*wide}
+  const seg=(p,q2)=>{cut.moveTo(p[0]-nx,p[1]-ny);cut.lineTo(p[0]+nx,p[1]+ny);cut.lineTo(q2[0]+nx,q2[1]+ny);cut.lineTo(q2[0]-nx,q2[1]-ny);cut.closePath()};
+  if(arc)for(let t=0;t<arc.length-1;t++)seg(arc[t],arc[t+1]);else seg(a,b);nc0++;if(DN){const c=cellAt(b[0],b[1]);DN[c]*=1-.06*wide}
   const r=Math.max(2*dpr,S.nibW*dpr/2*wide);let k=Math.min(6,v*.45*(.2+wide)*Math.min(2,S.nibW/18));if(Math.random()<k%1)k++;for(let j=0;j<(k|0)&&SHF.length<900;j++){const x=b[0]+(Math.random()-.5)*r*1.6,y=b[1]+(Math.random()-.5)*r*1.6;let col=dye()[Math.random()*4|0];
    if(reads<8&&x>0&&y>0&&x<W&&y<H){reads++;const d=ax.getImageData(x|0,y|0,1,1).data;if(d[0]+d[1]+d[2]<bs+60)continue;col=`rgb(${Math.min(255,d[0]*1.2)|0},${Math.min(255,d[1]*1.2)|0},${Math.min(255,d[2]*1.2)|0})`}
    SHF.push({x,y,vx:JS.vx[i]*.15+(Math.random()-.5)*dpr,vy:JS.vy[i]*.1-Math.random()*dpr,a:Math.random()*TAU,va:(Math.random()-.5)*.08,l:(8+Math.random()*22)*dpr,cu:(Math.random()-.5)*1.4,col,ph:Math.random()*TAU})}}
@@ -1103,7 +1112,7 @@ function loop(now){
 /* ---------- panel and display UI (Spot's Controls panel, built from settings.js) ---------- */
 const FS=window.FeltSettings,panel=$('#controls');
 FS.buildPanel(panel);
-const SCALE={shearAt:100,carveAt:100,grazeAt:100,grazeClear:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
+const SCALE={shArc:100,shearAt:100,carveAt:100,grazeAt:100,grazeClear:100,wander:100,mothBreed:100,mothAmt:100,robeLens:100,robeRim:100,robeAlpha:100,robeFacet:100,robeFull:100,drag:100,dens:100,fade:100,vol:100,sndSus:100,sndMuf:100,sndRate:100,sndPluck:100,sndVerb:100};
 function readAll(){for(const s of FS.SETTINGS){const el=document.getElementById(s.id);if(!el||!s.param)continue;const v=FS.readValue(s,el);S[s.param]=SCALE[s.param]?v/SCALE[s.param]:v}S.resW=false}
 function updVals(){panel.querySelectorAll('.val[data-for]').forEach(sp=>{const s=FS.byId[sp.dataset.for],el=document.getElementById(sp.dataset.for);if(s&&el)sp.textContent=FS.formatValue(s,FS.readValue(s,el))})}
 function setInput(id,v){const el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=!!v;else el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
