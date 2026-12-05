@@ -339,7 +339,7 @@ const STAGES={card:['Card','Sweeping movement combs the fleece: each place takes
  fulling:['Fulling','Explore: gestures that keep returning to one spot draw the felt in and shrink it.'],
  migrate:['Migration','Explore: each part of the body lays its own dye, and movement bleeds them together.'],
  nuno:['Nuno','Explore: the body outline is a fine cloth; drifting fibres that touch it grip.'],
- shear:['Shear','Explore: fast limbs are blades; the felt they pass is cut away and falls, gathering in a soft heap at the foot of the page.'],
+ shear:['Shear','Explore: each limb is a broad nib held at a set angle; what it cuts falls, tumbles and piles up at the foot of the page.'],
  resist:['Resist','Explore: a held pose blocks felting, leaving a void.'],
  year:['Flock year','the Graze flock through the year: two flocks meet, lambs join, the felt grows, and the flock crops it back.'],
  sheep:['Sheep','tupping, lambing, growing and shearing; the cycle clears and begins again.']};
@@ -858,9 +858,13 @@ function year(sp,pp,grp){if(!sp.length||!DN)return;gzYr=true;yrT=(yrT+1/60*S.spe
 let SHF=[],SHP=null,shC=0;
 function shear(sp,pp){joints(sp,pp);const bg=PAL[S.pal].bg,bgc=parseInt(bg.slice(1),16),bs=(bgc>>16)+(bgc>>8&255)+(bgc&255),cw=4*dpr,nc=Math.ceil(W/cw)+1;if(!SHP||SHP.length!==nc)SHP=new Float32Array(nc);
  const cut=new Path2D();let nc0=0,reads=0;
- for(let i=0;i<sp.length;i++){const v=JS.v[i];if(v<1.2)continue;const b=sp[i];if(DN&&dAt(b[0],b[1])<.4)continue;
-  const r=Math.min(26,6+v*.8)*dpr;cut.moveTo(b[0]+r,b[1]);cut.arc(b[0],b[1],r,0,TAU);nc0++;if(DN){const c=cellAt(b[0],b[1]);DN[c]*=.94}
-  let k=Math.min(6,v*.45);if(Math.random()<k%1)k++;for(let j=0;j<(k|0)&&SHF.length<900;j++){const x=b[0]+(Math.random()-.5)*r*1.6,y=b[1]+(Math.random()-.5)*r*1.6;let col=dye()[Math.random()*4|0];
+ // each limb is a broad-edged nib held at a set angle: it cuts the full nib width moving across it and only a
+ // hairline moving along it, as an italic pen does; the cut is the band the nib sweeps between frames
+ const na=-S.nibA*Math.PI/180,nx=Math.cos(na)*S.nibW*dpr/2,ny=Math.sin(na)*S.nibW*dpr/2;
+ for(let i=0;i<sp.length;i++){const v=JS.v[i];if(v<1.2)continue;const b=sp[i],a=pp&&pp[i];if(!a||!ok(a,b))continue;if(DN&&dAt(b[0],b[1])<.4)continue;
+  const mx=b[0]-a[0],my=b[1]-a[1],wide=Math.abs(mx*ny-my*nx)/(Math.hypot(mx,my)*Math.hypot(nx,ny)||1);
+  cut.moveTo(a[0]-nx,a[1]-ny);cut.lineTo(a[0]+nx,a[1]+ny);cut.lineTo(b[0]+nx,b[1]+ny);cut.lineTo(b[0]-nx,b[1]-ny);cut.closePath();nc0++;if(DN){const c=cellAt(b[0],b[1]);DN[c]*=1-.06*wide}
+  const r=Math.max(2*dpr,S.nibW*dpr/2*wide);let k=Math.min(6,v*.45*(.2+wide)*Math.min(2,S.nibW/18));if(Math.random()<k%1)k++;for(let j=0;j<(k|0)&&SHF.length<900;j++){const x=b[0]+(Math.random()-.5)*r*1.6,y=b[1]+(Math.random()-.5)*r*1.6;let col=dye()[Math.random()*4|0];
    if(reads<8&&x>0&&y>0&&x<W&&y<H){reads++;const d=ax.getImageData(x|0,y|0,1,1).data;if(d[0]+d[1]+d[2]<bs+60)continue;col=`rgb(${Math.min(255,d[0]*1.2)|0},${Math.min(255,d[1]*1.2)|0},${Math.min(255,d[2]*1.2)|0})`}
    SHF.push({x,y,vx:JS.vx[i]*.15+(Math.random()-.5)*dpr,vy:JS.vy[i]*.1-Math.random()*dpr,a:Math.random()*TAU,va:(Math.random()-.5)*.08,l:(8+Math.random()*22)*dpr,cu:(Math.random()-.5)*1.4,col,ph:Math.random()*TAU})}}
  // the fleece also comes away on its own, a lock at a time, wherever the felt is thick
@@ -868,16 +872,28 @@ function shear(sp,pp){joints(sp,pp);const bg=PAL[S.pal].bg,bgc=parseInt(bg.slice
  for(let t=0;t<14&&fell<3&&SHF.length<900;t++){const x=Math.random()*W,y=Math.random()*H*.85;const d=ax.getImageData(x|0,y|0,1,1).data;if(d[0]+d[1]+d[2]<bs+60)continue;fell++;
   const r=(5+Math.random()*7)*dpr;cut.moveTo(x+r,y);cut.arc(x,y,r,0,TAU);nc0++;if(DN)DN[cellAt(x,y)]*=.97;
   SHF.push({x,y,vx:(Math.random()-.5)*.4*dpr,vy:0,a:Math.random()*TAU,va:(Math.random()-.5)*.05,l:(10+Math.random()*24)*dpr,cu:(Math.random()-.5)*1.4,col:`rgb(${Math.min(255,d[0]*1.2)|0},${Math.min(255,d[1]*1.2)|0},${Math.min(255,d[2]*1.2)|0})`,ph:Math.random()*TAU})}
- if(nc0){ax.save();ax.clip(cut);ax.globalAlpha=.12;ax.fillStyle=bg;ax.fillRect(0,0,W,H);ax.restore()}
- // falling locks: gravity, air resistance and a slow sway; on landing they are laid into the heap
- const g=.045*dpr;ax.lineWidth=.6*dpr;
- for(const f of SHF){f.vy+=g;f.vx+=Math.sin(T*1.3+f.ph)*.02*dpr;f.vx*=.985;f.vy*=.985;f.x+=f.vx;f.y+=f.vy;f.a+=f.va+f.vx*.004;
-  if(f.x<0)f.x+=W;if(f.x>=W)f.x-=W;const ci=Math.min(nc-1,Math.max(0,f.x/cw|0)),top=H-SHP[ci];
-  if(f.y>=top-2*dpr){f.dead=1;ax.globalAlpha=.75;ax.strokeStyle=f.col;const a=(Math.random()-.5)*.5+(Math.random()<.5?0:Math.PI),y=top-Math.random()*3*dpr;
-   ax.beginPath();ax.moveTo(f.x-Math.cos(a)*f.l/2,y-Math.sin(a)*f.l*.15);ax.quadraticCurveTo(f.x,y-f.cu*4*dpr,f.x+Math.cos(a)*f.l/2,y+Math.sin(a)*f.l*.15);ax.stroke();
-   const w=Math.max(1,f.l/cw/2|0);for(let k=-w;k<=w;k++){const j=ci+k;if(j>=0&&j<nc)SHP[j]=Math.min(H*.3,SHP[j]+.7*dpr*(1-Math.abs(k)/(w+1)))}}}
+ if(nc0){ax.save();ax.clip(cut);ax.globalAlpha=.4;ax.fillStyle=bg;ax.fillRect(0,0,W,H);ax.restore()}
+ // falling locks: gravity, air resistance and a slow sway. On landing a lock does not lie down flat: it lands on
+ // whatever is already there at the angle it fell, and if the heap is steeper there than wool will stand, it slides
+ // and tumbles down the slope, turning as it goes, until it lodges. Only then is it laid into the heap, at the
+ // angle it came to rest, and the heap rises under it by the height it stands up.
+ const g=.045*dpr,rep=1.1; // angle of repose: about 48 degrees
+ const hAt=x=>{const j=Math.min(nc-1,Math.max(0,x/cw|0));return SHP[j]};
+ for(const f of SHF){
+  if(!f.land){f.vy+=g;f.vx+=Math.sin(T*1.3+f.ph)*.02*dpr;f.vx*=.985;f.vy*=.985;f.x+=f.vx;f.y+=f.vy;f.a+=f.va+f.vx*.004;
+   if(f.x<0)f.x+=W;if(f.x>=W)f.x-=W;if(f.y>=H-hAt(f.x)-2*dpr){f.land=1;f.t=0;f.vx*=.5;f.va=(Math.random()-.5)*.06}continue}
+  // on the heap: feel the slope a lock's length either side and slide or tumble down the steeper way
+  const d=Math.max(cw,f.l*.5),hl=hAt(f.x-d),hr=hAt(f.x+d),h0=hAt(f.x),sl=(hl-h0)/d,sr=(hr-h0)/d,down=h0-hl>h0-hr?-1:1,drop=Math.max(h0-hl,h0-hr)/d;
+  if(drop>1/rep&&f.t<160){f.vx+=down*g*.6*Math.min(2,drop);f.va+=down*.004}else{f.vx*=.7;f.va*=.85}
+  f.vx*=.9;f.x+=f.vx;f.a+=f.va;f.y=H-hAt(f.x)-Math.abs(Math.sin(f.a))*f.l*.25;f.t++;
+  if(f.x<0)f.x+=W;if(f.x>=W)f.x-=W;
+  if((Math.abs(f.vx)<.05*dpr&&Math.abs(f.va)<.004&&f.t>12)||f.t>200){f.dead=1;
+   const c=Math.cos(f.a),sn=Math.sin(f.a),h=f.l/2;ax.globalAlpha=.75;ax.lineWidth=.6*dpr;ax.strokeStyle=f.col;ax.beginPath();
+   ax.moveTo(f.x-c*h,f.y-sn*h);ax.quadraticCurveTo(f.x-sn*f.cu*5*dpr,f.y+c*f.cu*5*dpr,f.x+c*h,f.y+sn*h);ax.stroke();
+   // the heap rises under the lock: by how tall it stands, spread over how wide it lies
+   const ci=Math.min(nc-1,Math.max(0,f.x/cw|0)),w=Math.max(1,Math.abs(c)*h/cw|0),up=(1.2*dpr+Math.abs(sn)*f.l*.35)/(w+1);
+   for(let k=-w;k<=w;k++){const j=ci+k;if(j>=0&&j<nc)SHP[j]=Math.min(H*.35,SHP[j]+up*(1-Math.abs(k)/(w+1))*(.6+Math.random()*.8))}}}
  SHF=SHF.filter(f=>!f.dead);ax.globalAlpha=1;
- if(++shC%4===0)for(let j=1;j<nc;j++){const d=SHP[j]-SHP[j-1];if(Math.abs(d)>2*dpr){const m=d*.25;SHP[j]-=m;SHP[j-1]+=m}} // the heap slumps
 }
 function drawShear(){if(S.mode!=='shear'||!SHF.length){if(S.mode!=='shear')SHF=[];return}ox.lineWidth=.7*dpr;ox.globalAlpha=.8;
  for(const f of SHF){const c=Math.cos(f.a),s=Math.sin(f.a),h=f.l/2;ox.strokeStyle=f.col;ox.beginPath();ox.moveTo(f.x-c*h,f.y-s*h);ox.quadraticCurveTo(f.x-s*f.cu*5*dpr,f.y+c*f.cu*5*dpr,f.x+c*h,f.y+s*h);ox.stroke()}ox.globalAlpha=1}
@@ -1091,7 +1107,7 @@ const AFTER={
 };
 function onPanel(e){const s=FS.byId[e.target.id];readAll();updVals();if(s&&s.after&&e.type==='change')AFTER[s.after]()}
 panel.addEventListener('input',onPanel);panel.addEventListener('change',onPanel);
-function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0];const en=$('#cpExploreNote');if(en)en.textContent=EXPLORE.includes(m)?FELT_NOTE[m]:'Choose one to read about it.';const fn=$('#cpFlockNote');if(fn)fn.textContent=m==='sheep'||m==='year'?FELT_NOTE[m]:''}
+function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0];const en=$('#cpExploreNote');if(en)en.textContent=EXPLORE.includes(m)?FELT_NOTE[m]:'Choose one to read about it.';try{showIfs()}catch(e){}const fn=$('#cpFlockNote');if(fn)fn.textContent=m==='sheep'||m==='year'?FELT_NOTE[m]:''}
 function setSrc(v){S.src=v;const el=$('#ctrlSource');if(el)el.value=v;disp=null;prevS=null}
 panel.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){stT=0;setMode(b.dataset.mode)}});
 const clearAll=()=>AFTER.clear();
@@ -1204,7 +1220,7 @@ scInit();
 // body.panel-open mirrors the Controls panel (as on Spot), so the Info panel sits beside Controls, not under it
 const syncOpen=()=>document.body.classList.toggle('panel-open',!panel.classList.contains('hidden'));new MutationObserver(syncOpen).observe(panel,{attributes:true,attributeFilter:['class']});syncOpen();
 // settings that only matter when their feature is on (moths, carve, robe) show only then
-const showIfs=()=>panel.querySelectorAll('[data-show-if]').forEach(d=>{const c=document.getElementById(d.dataset.showIf);d.hidden=!(c&&c.checked)});
+const showIfs=()=>panel.querySelectorAll('[data-show-if]').forEach(d=>{const k=d.dataset.showIf;if(k.startsWith('mode:')){d.hidden=S.mode!==k.slice(5);return}const c=document.getElementById(k);d.hidden=!(c&&c.checked)});
 panel.addEventListener('change',showIfs);panel.addEventListener('input',showIfs);showIfs();
 
 /* Keys: V camera, C controls, P pause, A process, X clear, K skeleton, F fullscreen, D info, 1–8 modes */
