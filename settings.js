@@ -64,7 +64,7 @@
     // Body
     { id: "ctrlSource", type: "select", label: "Source", default: "perform", param: "src", after: "source",
       options: [["perform", "Performer in place (synthetic)"], ["camera", "Device camera (body and hands)"], ["synth", "Walker, travelling (synthetic)"], ["bvh", "BVH file"], ["live", "Live feed"]] },
-    { id: "ctrlCamBody", type: "select", label: "Camera tracks", default: "full", param: "camBody", options: [["full", "Full body"], ["upper", "Upper body"]], help: "Upper body: only head, arms, hands and torso lay felt; the legs are folded away and the figure is framed larger. With the camera on, the figure is always kept on screen." },
+    { id: "ctrlCamBody", type: "select", label: "Camera tracks", default: "upper", param: "camBody", after: "camBody", options: [["full", "Full body"], ["upper", "Upper body"]], help: "Upper body: only head, arms, hands and torso lay felt; the legs are folded away and the figure is framed larger. With the camera on, the figure is always kept on screen. Clicking the camera picture switches between the two: upper body in landscape, full body in portrait." },
     { id: "ctrlCamPv", type: "switch", label: "Show camera picture", default: true, param: "campv", after: "campv",
       help: "A small mirrored picture in the corner, so you can see what the tracking sees." },
     { id: "ctrlRobe", type: "chip", label: "R Robe", default: false, param: "robe", help: "A faceted felt robe that follows the body and acts as a lens on the felt behind it, as Spot's 3D forms do. Same as R." },

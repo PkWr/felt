@@ -184,7 +184,7 @@ async function startCamera(){
   // widest picture the camera gives: 16:9 at 720p (most webcams crop the sides at 4:3), no browser crop, and the zoom at its minimum
   CAM.stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},aspectRatio:{ideal:16/9},resizeMode:{ideal:'none'},facingMode:'user'},audio:false}).catch(()=>navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false}));
   try{const tr=CAM.stream.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};if(cp.zoom)await tr.applyConstraints({advanced:[{zoom:cp.zoom.min}]})}catch(e){}
-  if(!CAM.video){const v=document.createElement('video');v.id='camPreview';v.muted=true;v.playsInline=true;v.setAttribute('aria-label','Camera picture');document.body.appendChild(v);CAM.video=v}
+  if(!CAM.video){const v=document.createElement('video');v.id='camPreview';v.muted=true;v.playsInline=true;v.setAttribute('aria-label','Camera picture: click to switch between upper body and full body');v.title='Click: upper body (landscape) / full body (portrait)';v.addEventListener('click',()=>{const u=S.camBody!=='upper';setInput('ctrlCamBody',u?'upper':'full');msg(u?'Upper body, landscape.':'Full body, portrait.')});document.body.appendChild(v);CAM.video=v}
   CAM.video.srcObject=CAM.stream;await CAM.video.play();
   if(!CAM.pose){msg('Loading body and hand tracking (about 35 MB, once)…');
    const mp=await import(new URL('vendor/mediapipe/vision_bundle.mjs',location.href).href);
@@ -199,7 +199,7 @@ async function startCamera(){
  CAM.loading=false;updBar();
 }
 function stopCamera(){CAM.on=false;if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;if(CAM.video)CAM.video.srcObject=null;camPreview();if(S.src==='camera')setSrc('perform');updBar()}
-function camPreview(){if(CAM.video)CAM.video.hidden=!(CAM.on&&S.campv)}
+function camPreview(){if(CAM.video){CAM.video.hidden=!(CAM.on&&S.campv);CAM.video.classList.toggle('portrait',S.camBody!=='upper')}}
 const toggleCamera=()=>CAM.on?stopCamera():startCamera();
 
 /* ---------- robe hem: lagging ring hung from the hips ---------- */
@@ -994,7 +994,8 @@ const AFTER={
  source(){if(S.src==='camera'){if(!CAM.on)startCamera();return}if(CAM.on)stopCamera();if(S.src==='bvh'&&!B){msg('Load a BVH file first. Showing the performer until then.');setSrc('perform')}else if(S.src==='live'&&!live){msg('No live feed yet: a relay has to call felt.push(). Showing the performer until then.');setSrc('perform')}else setSrc(S.src)},
  clear(){clearArt();prevS=null;fp=[];FL=[];LAY=[];ED=null;CD=null;NF=[];CO=null;VI=null;shT=0},
  sound(){S.resS?audioOn():audioOff()},
- campv(){camPreview()}
+ campv(){camPreview()},
+ camBody(){camPreview()}
 };
 function onPanel(e){const s=FS.byId[e.target.id];readAll();updVals();if(s&&s.after&&e.type==='change')AFTER[s.after]()}
 panel.addEventListener('input',onPanel);panel.addEventListener('change',onPanel);
