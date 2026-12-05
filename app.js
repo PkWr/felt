@@ -643,9 +643,9 @@ function drawGraze(){if(!(S.graze||S.mode==='year')||(!GZ.length&&!GZF.length)){
  const hex=r=>{ox.beginPath();for(let k=0;k<6;k++)ox.lineTo(HEX[k][0]*r,HEX[k][1]*r);ox.closePath();ox.fill()};
  const one=(x,y,h,b,a,hd)=>{if(a<.01)return;const c=Math.cos(h),sn=Math.sin(h);ox.setTransform(c,sn,-sn,c,x,y);ox.globalAlpha=.07*a;hex(b*.7);ox.globalAlpha=(.34-.08*hd)*a;hex(b*.4)};
  for(const s of GZ){if(s.px==null||Math.hypot(s.x-s.px,s.y-s.py)>L*s.th){if(s.px!=null)GZF.push({x:s.px,y:s.py,h:s.ph,b:L*s.s,a:s.pa*s.al,hd:s.hd});
-   s.px=s.x;s.py=s.y;s.ph=s.h;s.pa=0;s.th=.7+Math.random()*.9}
-  s.pa+=(1-s.pa)*.035;one(s.px,s.py,s.ph,L*s.s,s.pa*s.al,s.hd)}
- for(const g of GZF){g.a*=.955;one(g.x,g.y,g.h,g.b,g.a,g.hd)}GZF=GZF.filter(g=>g.a>.01);
+   s.px=s.x;s.py=s.y;s.ph=s.h;s.pa=0;s.th=S.grazeStep*(.6+Math.random()*.8)}
+  s.pa+=(1-s.pa)*Math.min(.2,.035/Math.min(1,S.grazeStep));one(s.px,s.py,s.ph,L*s.s,s.pa*s.al,s.hd)}
+ for(const g of GZF){g.a*=1-Math.min(.2,.045/Math.min(1,S.grazeStep));one(g.x,g.y,g.h,g.b,g.a,g.hd)}GZF=GZF.filter(g=>g.a>.01);
  ox.restore()}
 /* Sound: threads make noise as they are laid down (brushed noise and plucked
    tones from moving joints, Web Audio, no files). As the felt builds, the sound
