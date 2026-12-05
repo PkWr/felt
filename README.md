@@ -1,6 +1,6 @@
 # Felt
 
-Felt is a motion tool for the Felt research project (Patrick Walker and Agnete Samdahl). It reads a moving body as wool through the stages of wet felting (card, lay out, wet, rub, full), with free modes alongside, and runs on a laptop, a phone or the six walls of an Igloo immersive room. Its interface follows [Spot](https://github.com/PkWr/spot).
+Felt is a motion tool for the Felt research project (Patrick Walker). It reads a moving body as wool through the stages of wet felting (card, lay out, wet, rub, full), with free modes alongside, and runs on a laptop, a phone or the six walls of an Igloo immersive room. Its interface follows [Spot](https://github.com/PkWr/spot).
 
 ## Open it
 

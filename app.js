@@ -340,7 +340,8 @@ const STAGES={card:['Card','Sweeping movement combs the fleece: each place takes
  migrate:['Migration','Explore: each part of the body lays its own dye, and movement bleeds them together.'],
  nuno:['Nuno','Explore: the body outline is a fine cloth; drifting fibres that touch it grip.'],
  resist:['Resist','Explore: a held pose blocks felting, leaving a void.'],
- sheep:['Sheep','Explore: tupping, lambing, growing and shearing; the cycle clears and begins again.']};
+ year:['Flock year','the Graze flock through the year: two flocks meet, lambs join, the felt grows, and the flock crops it back.'],
+ sheep:['Sheep','tupping, lambing, growing and shearing; the cycle clears and begins again.']};
 const PROC=['card','lay','wet','rub','full'];
 const hexA=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
 function card(sp,pp,grp){
@@ -497,7 +498,7 @@ function rain(){
 let moG=0,moPv=null,MO=[],moStat=[0,0],LAY=[],ED=null,layT=0;
 // The felt is built in layers (each dye, or every 20 s). A copy of the piece is kept as each new layer
 // begins, so a larva eats the top layer first and then down through the older ones to the ground.
-function snapLayer(){if(!(S.moth||S.carve||S.graze)||(S.carve&&cvOn)||GZ.length)return;const k=Math.min(1,2400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
+function snapLayer(){if(!(S.moth||S.carve||S.graze||S.mode==='year')||(S.carve&&cvOn)||GZ.length)return;const k=Math.min(1,2400/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
  c.getContext('2d').drawImage(art,0,0,c.width,c.height);LAY.push(c);if(LAY.length>5)LAY.shift();layT=0}
 function moths(){
  const cap=Math.round(4+S.mothAmt*220),D=(x,y)=>dAt(x,y),bg=PAL[S.pal].bg;
@@ -578,7 +579,7 @@ function carve(sp,pp){
    they eat and packing as they move). A fast gesture startles the nearest and the alarm runs through them:
    they bunch and run, then settle. Their bites crop the felt layer by layer. Once it is cropped back, or after
    a minute, they leave by the nearest edge. */
-let gzGW=[],GZ=[],gzOn=false,gzAt=null,gzF=0,gzCov=0,gzT=0,GD=null,gzPh='graze',gzPT=0,gzGoal=null,gzOut=false,gzRest=0,gzLead=0;
+let gzYr=false,gzEat=1,gzGW=[],GZ=[],gzOn=false,gzAt=null,gzF=0,gzCov=0,gzT=0,GD=null,gzPh='graze',gzPT=0,gzGoal=null,gzOut=false,gzRest=0,gzLead=0;
 const gzL=()=>Math.max(14,Math.min(W,H)/dpr/30)*dpr;
 function gzFind(){let b=null,bv=-1;for(let k=0;k<60;k++){const x=W*(.1+Math.random()*.8),y=H*(.12+Math.random()*.76),v=dAt(x,y);if(v>bv){bv=v;b=[x,y]}}return b}
 function gzEnter(){const L=gzL(),n=Math.round(S.grazeN),e=Math.floor(Math.random()*4),c=e===0?[-4*L,H*(.3+Math.random()*.4)]:e===1?[W+4*L,H*(.3+Math.random()*.4)]:e===2?[W*(.2+Math.random()*.6),-4*L]:[W*(.2+Math.random()*.6),H+4*L];
@@ -589,7 +590,7 @@ function gzLeave(){if(!GZ.length)return;let cx=0,cy=0;for(const s of GZ){cx+=s.x
  gzGoal=e===0?[-12*L,cy]:e===1?[W+12*L,cy]:e===2?[cx,-12*L]:[cx,H+12*L];gzPh='pack';gzOut=true;gzLead=GZ.reduce((b,s,i)=>Math.hypot(s.x-gzGoal[0],s.y-gzGoal[1])<Math.hypot(GZ[b].x-gzGoal[0],GZ[b].y-gzGoal[1])?i:b,0)}
 function graze(sp,pp){
  if(gzAt==null)gzAt=S.grazeRand?.5+Math.random()*.45:S.grazeAt;if(!S.grazeRand)gzAt=S.grazeAt;
- if(++gzF%15===0&&DN){let m=0;for(let i=0;i<DN.length;i++)m+=Math.min(1,DN[i]/3);gzCov=m/DN.length;
+ if(++gzF%15===0&&DN&&!gzYr){let m=0;for(let i=0;i<DN.length;i++)m+=Math.min(1,DN[i]/3);gzCov=m/DN.length;
   if(gzRest>0)gzRest-=15;else if(!gzOn&&!GZ.length&&gzCov>gzAt){gzOn=true;gzT=0;gzEnter()}
   else if(gzOn&&(gzCov<gzAt-.12||(gzT+=15)>60*60)){gzOn=false;gzLeave()}}
  if(!GD||GD.length!==cols*rows)GD=new Float32Array(cols*rows);
@@ -626,11 +627,11 @@ function graze(sp,pp){
   const v=Math.hypot(s.vx,s.vy);if(v>.05*dpr){let a=Math.atan2(s.vy,s.vx)-s.h;a=Math.atan2(Math.sin(a),Math.cos(a));s.h+=a*Math.min(.08,v/dpr*.1)}
   const down=!pack&&fr<.3&&v<.4*dpr;s.hd+=((down?1:0)-s.hd)*.05;s.al+=((gzOut&&(s.x<-2*L||s.x>W+2*L||s.y<-2*L||s.y>H+2*L)?0:1)-s.al)*.03;
   // a grazing sheep crops a hexagon of its own shape and size where it stands, down through the layers
-  if(s.hd>.6){const mx=s.px??s.x,my=s.py??s.y,mh=s.ph??s.h;if(mx>0&&my>0&&mx<W&&my<H&&dAt(mx,my)>.2){const c=cellAt(mx,my);GD[c]+=.008;DN[c]*=.993;
+  if(s.hd>.6){const mx=s.px??s.x,my=s.py??s.y,mh=s.ph??s.h;if(mx>0&&my>0&&mx<W&&my<H&&dAt(mx,my)>.2){const c=cellAt(mx,my);GD[c]+=.008*gzEat;DN[c]*=1-.007*gzEat;
    const lv=Math.min(5,Math.min(LAY.length,Math.floor(GD[c]/1.5))),r=L*s.s*.4,p=bites[lv];for(let q=0;q<6;q++){const a=mh+q*Math.PI/3,px=mx+Math.cos(a)*r,py=my+Math.sin(a)*r;q?p.lineTo(px,py):p.moveTo(px,py)}p.closePath();nb[lv]++}}}
  if(gzOut){GZ=GZ.filter(s=>s.x>-10*L&&s.x<W+10*L&&s.y>-10*L&&s.y<H+10*L&&!(s.al<.02&&(s.x<0||s.x>W||s.y<0||s.y>H)));if(!GZ.length){gzOut=false;gzRest=60*8;if(S.grazeRand)gzAt=.5+Math.random()*.45}}
  const bg=PAL[S.pal].bg;
- for(let lv=0;lv<6;lv++){if(!nb[lv])continue;const src=LAY[LAY.length-1-lv];ax.save();ax.clip(bites[lv]);ax.globalAlpha=.08;
+ for(let lv=0;lv<6;lv++){if(!nb[lv])continue;const src=LAY[LAY.length-1-lv];ax.save();ax.clip(bites[lv]);ax.globalAlpha=.08*Math.min(3,gzEat);
   if(src)ax.drawImage(src,0,0,W,H);else{ax.fillStyle=bg;ax.fillRect(0,0,W,H)}ax.restore()}
  ax.globalAlpha=1;
 }
@@ -638,7 +639,7 @@ function graze(sp,pp){
 // and once the sheep has moved on it fades there and fades in again where it now is, so the flock's
 // movement, groups and cohesion come through as shifting presence rather than motion.
 const HEX=[0,1,2,3,4,5].map(k=>[Math.cos(k*Math.PI/3),Math.sin(k*Math.PI/3)]);let GZF=[];
-function drawGraze(){if(!S.graze||(!GZ.length&&!GZF.length)){GZF=[];return}const L=gzL();ox.save();ox.fillStyle='#f4efe4';
+function drawGraze(){if(!(S.graze||S.mode==='year')||(!GZ.length&&!GZF.length)){GZF=[];return}const L=gzL();ox.save();ox.fillStyle='#f4efe4';
  const hex=r=>{ox.beginPath();for(let k=0;k<6;k++)ox.lineTo(HEX[k][0]*r,HEX[k][1]*r);ox.closePath();ox.fill()};
  const one=(x,y,h,b,a,hd)=>{if(a<.01)return;const c=Math.cos(h),sn=Math.sin(h);ox.setTransform(c,sn,-sn,c,x,y);ox.globalAlpha=.07*a;hex(b*.7);ox.globalAlpha=(.34-.08*hd)*a;hex(b*.4)};
  for(const s of GZ){if(s.px==null||Math.hypot(s.x-s.px,s.y-s.py)>L*s.th){if(s.px!=null)GZF.push({x:s.px,y:s.py,h:s.ph,b:L*s.s,a:s.pa*s.al,hd:s.hd});
@@ -829,8 +830,29 @@ function sheep(sp,pp,grp){joints(sp,pp);if(!sp.length)return;const dt=1/60*S.spe
  else if(ph===2)feltMode(sp,pp,grp,.6+u*1.4);
  else{const x0=W*Math.max(0,u-.08),x1=W*Math.min(1,u+.02);ax.globalAlpha=.5;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(x0,0,x1-x0,H);ax.globalAlpha=1;
   if(u>.97){parts=[];if(DN)DN.fill(0)}}}
-const MODES={card:carding,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep};
-const EXPLORE=['staple','crimp','batt','agitate','fulling','migrate','nuno','resist','sheep'];
+/* Flock year: the sheep cycle told with the Graze flock. Tupping, two flocks come in from either side and meet
+   at the body; lambing, small lambs fade in beside the ewes; growing, the flock grazes lightly while the felt
+   thickens; cropping, the flock eats the piece back down to the ground, leaves, and the year begins again. */
+const YEAR=[['Tupping',12],['Lambing',10],['Growing',18],['Cropping',16]];let yrT=0,yrP=-1;
+function year(sp,pp,grp){if(!sp.length||!DN)return;gzYr=true;yrT=(yrT+1/60*S.speed)%56;let t=yrT,ph=0;while(t>YEAR[ph][1]){t-=YEAR[ph][1];ph++}const u=t/YEAR[ph][1];
+ STAGES.year[0]='Flock year · '+YEAR[ph][0];let cx=0,cy=0;for(const p of sp){cx+=p[0];cy+=p[1]}cx/=sp.length;cy/=sp.length;const L=gzL();
+ if(ph!==yrP){yrP=ph;
+  if(ph===0){// two flocks, from the left and the right
+   const n=Math.max(4,Math.round(S.grazeN*.6));GZ=[];gzGW=[];let gi=-1,left=0,ew=0;
+   for(let i=0;i<n;i++){const side=i<n/2?-1:1;if(left<=0||(i>=n/2&&GZ.length&&GZ[GZ.length-1].x<W/2)){gi++;left=2+Math.floor(Math.random()*3);ew=i;gzGW.push(side<0?0:Math.PI)}left--;
+    const x=side<0?-3*L-Math.random()*4*L:W+3*L+Math.random()*4*L,y=cy+(Math.random()-.5)*H*.35;GZ.push({g:gi,e:ew,lamb:false,x,y,vx:-side*dpr,vy:0,h:side<0?0:Math.PI,f:0,fx:0,fy:0,eat:0,hd:0,al:0,s:.9+Math.random()*.25,w:Math.random()*TAU})}
+   gzPh='pack';gzPT=0;gzGoal=[cx,cy];gzLead=0;gzOut=false;gzEat=.3}
+  else if(ph===1){const ewes=GZ.filter(o=>o.e===GZ.indexOf(o));for(const e of ewes){const k=1+(Math.random()<.5?1:0);for(let j=0;j<k;j++)GZ.push({g:e.g,e:GZ.indexOf(e),lamb:true,x:e.x+(Math.random()-.5)*L,y:e.y+(Math.random()-.5)*L,vx:0,vy:0,h:e.h,f:0,fx:0,fy:0,eat:0,hd:0,al:0,s:.55+Math.random()*.12,w:Math.random()*TAU})}gzPh='graze';gzPT=0;gzEat=.2}
+  else if(ph===2){gzPh='graze';gzEat=.3}
+  else{gzPh='graze';gzPT=0;gzEat=4}}
+ if(ph===0){gzGoal=[cx,cy];feltMode(sp,pp,grp,.3)}
+ else if(ph===1)feltMode(sp,pp,grp,.5);
+ else if(ph===2)feltMode(sp,pp,grp,.6+u*1.4);
+ else{ax.globalAlpha=.006;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1;if(DN)for(let i=0;i<DN.length;i++)DN[i]*=.995;
+  if(u>.8&&!gzOut)gzLeave();if(u>.985){parts=[];if(DN)DN.fill(0)}}
+ graze(sp,pp)}
+const MODES={card:carding,lay,wet,rub:feltMode,full,fibres,felt:feltMode,field,staple,crimp,carding,batt,agitate,fulling,migrate,nuno,resist,sheep,year};
+const EXPLORE=['staple','crimp','batt','agitate','fulling','migrate','nuno','resist'];
 // what each Explore reading is about, in terms of the wool and the craft, not the app
 const FELT_NOTE={
  staple:'A staple is a single lock of fleece: the length the wool grows in the year between shearings. Long staples spin into smooth, strong yarn; short ones tangle quickly and felt into dense cloth. Cheviot grows a springy staple of middling length.',
@@ -842,6 +864,7 @@ const FELT_NOTE={
  migrate:'During felting the fibres travel through the layers. Colours laid separately bleed into one another at their edges, and the surface carries fibre from the layers beneath.',
  nuno:'Nuno (Japanese for cloth) felting works wool fibres through a fine open fabric such as silk gauze. As the wool shrinks it gathers the cloth into ripples. The technique was developed in Australia in the early 1990s by Polly Stirling and Sachiko Kotaka.',
  resist:'A resist is a sheet the wool cannot grip, laid between layers. The wool felts around it without joining, and when it is taken out it leaves a hollow. This is how seamless hats, bags, slippers and garments, a robe among them, are made.',
+ year:'A flock is never one crowd: it is made of small groups, a ewe with her lambs, companions who keep together. Through the year they meet at tupping, grow at lambing, graze the summer through, and crop the pasture back to the ground before it grows again.',
  sheep:'Felt begins and ends with the flock. Ewes are put to the tup in autumn and lamb in spring; the fleece grows all year and is shorn in early summer. Each fleece is one year of a sheep\'s life.'};
 
 /* ---------- overlay ---------- */
@@ -1001,10 +1024,10 @@ function loop(now){
   const sp=all.map(proj);pull(sp);const grp=F.group.concat(hem.map(()=>3));
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
   MP=F.parent;if(!(S.carve&&cvOn))MODES[S.mode](sp,prevS,grp); // while carving, the body only takes away
-  if((S.resK||S.resL||S.resW||S.resS||S.moth||S.carve||S.graze)&&!(S.carve&&cvOn))layDN(sp,prevS);
+  if((S.resK||S.resL||S.resW||S.resS||S.moth||S.carve||S.graze||S.mode==='year')&&!(S.carve&&cvOn))layDN(sp,prevS);
   if((S.moth||S.carve||S.graze)&&((layT+=dt)>20||!LAY.length))snapLayer(); // a new layer copy every 20 s (and at each dye change)
   if(S.carve)carve(sp,prevS);else{cvOn=false;cvAt=null}
-  if(S.graze)graze(sp,prevS);else if(GZ.length||gzOn){GZ=[];gzOn=false;gzOut=false;gzAt=null}
+  if(S.graze&&S.mode!=='year')graze(sp,prevS);else if(S.mode!=='year'&&(GZ.length||gzOn||gzYr)){GZ=[];gzOn=false;gzOut=false;gzAt=null;gzYr=false;gzEat=1;yrP=-1}
   if(S.resS)sound(sp,prevS);
   if(S.resK||S.resL)airStep(sp,prevS,S.resK,S.resL);else if(OD.length)OD=[];
   if(S.flk)flock(sp,prevS);else if(FL.length){FL=[];flL=null}
@@ -1037,7 +1060,7 @@ const AFTER={
 };
 function onPanel(e){const s=FS.byId[e.target.id];readAll();updVals();if(s&&s.after&&e.type==='change')AFTER[s.after]()}
 panel.addEventListener('input',onPanel);panel.addEventListener('change',onPanel);
-function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0];const en=$('#cpExploreNote');if(en)en.textContent=FELT_NOTE[m]||'Choose one to read about it.'}
+function setMode(m){S.mode=m;fp=[];panel.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));$('#cpNow').textContent=STAGES[m][0]+' · '+STAGES[m][1];$('#diagMode').textContent=STAGES[m][0];const en=$('#cpExploreNote');if(en)en.textContent=EXPLORE.includes(m)?FELT_NOTE[m]:'Choose one to read about it.';const fn=$('#cpFlockNote');if(fn)fn.textContent=m==='sheep'||m==='year'?FELT_NOTE[m]:''}
 function setSrc(v){S.src=v;const el=$('#ctrlSource');if(el)el.value=v;disp=null;prevS=null}
 panel.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b){stT=0;setMode(b.dataset.mode)}});
 const clearAll=()=>AFTER.clear();
