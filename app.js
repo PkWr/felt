@@ -219,7 +219,15 @@ let CF=null;
 function camFit(pts){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
  const m=.12;x0-=m;x1+=m;y0-=m;y1+=m;if(!CF){CF={x0,x1,y0,y1};return}
  const e=(a,b,out)=>out?b:a+(b-a)*.01;CF.x0=e(CF.x0,x0,x0<CF.x0);CF.y0=e(CF.y0,y0,y0<CF.y0);CF.x1=e(CF.x1,x1,x1>CF.x1);CF.y1=e(CF.y1,y1,y1>CF.y1)}
-function projCam(p){const w=Math.max(.6,CF.x1-CF.x0),h=Math.max(.6,CF.y1-CF.y0),s=Math.min(W*.9/w,H*.9/h);return[W/2+(p[0]-(CF.x0+CF.x1)/2)*s,H/2-(p[1]-(CF.y0+CF.y1)/2)*s]} // height wander: the whole figure drifts up and down, wrapping top to bottom
+// Upper body: a fixed frame set by the body's own reach, centred on the shoulders. Arms straight out to the
+// side touch the side edges, straight up the top, hanging down the bottom (the frame stretches to the canvas).
+let CU=null;
+function camUpper(pts){const d=(a,b)=>Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1],pts[a][2]-pts[b][2]);
+ const arm=((d(3,4)+d(4,5)+d(5,6))+(d(7,8)+d(8,9)+d(9,10)))/2,sh=d(3,7)/2,cx=(pts[3][0]+pts[7][0])/2,cy=(pts[3][1]+pts[7][1])/2;
+ if(!CU)CU={arm,sh,cx,cy};else{CU.arm+=(arm-CU.arm)*.02;CU.sh+=(sh-CU.sh)*.02;CU.cx+=(cx-CU.cx)*.03;CU.cy+=(cy-CU.cy)*.03}}
+function projCam(p){
+ if(CU&&S.camBody==='upper'){const rx=(CU.sh+CU.arm)*.92,ry=CU.arm*.92,m=2*dpr;
+  return[Math.max(m,Math.min(W-m,W/2+(p[0]-CU.cx)/rx*W/2)),Math.max(m,Math.min(H-m,H/2-(p[1]-CU.cy)/ry*H/2))]}const w=Math.max(.6,CF.x1-CF.x0),h=Math.max(.6,CF.y1-CF.y0),s=Math.min(W*.9/w,H*.9/h);return[W/2+(p[0]-(CF.x0+CF.x1)/2)*s,H/2-(p[1]-(CF.y0+CF.y1)/2)*s]} // height wander: the whole figure drifts up and down, wrapping top to bottom
 function proj(p){
  if(CF&&camFr())return projCam(p);
  if(S.proj==='wrap'){const th=(Math.atan2(p[0],-p[2])+T*S.drift*Math.PI/180+Math.PI)%TAU-Math.PI,el=Math.atan2(p[1]-1.2,Math.hypot(p[0],p[2]));return[(th/TAU+.5)*W,wrapY(H/2-el/(S.vfov*Math.PI/180)*H)]}
@@ -984,7 +992,7 @@ function loop(now){
   if(!disp||disp.length!==F.pts.length){disp=F.pts.map(p=>p.slice());prevS=null;hem=null}
   F.pts.forEach((p,i)=>{const f=1-S.drag*F.weight[i]*.95;for(let d=0;d<3;d++)disp[i][d]+=(p[d]-disp[i][d])*f});
   updHem(disp[F.root],F.heading);
-  const all=disp.concat(hem.map(h=>h.p));if(camFr())camFit(all);else CF=null;
+  const all=disp.concat(hem.map(h=>h.p));if(camFr()){camFit(all);if(S.camBody==='upper')camUpper(all)}else{CF=null;CU=null}
   const sp=all.map(proj);pull(sp);const grp=F.group.concat(hem.map(()=>3));
   if(S.fade>0&&!S.auto&&!S.keep){ax.globalAlpha=S.fade;ax.fillStyle=PAL[S.pal].bg;ax.fillRect(0,0,W,H);ax.globalAlpha=1}
   MP=F.parent;if(!(S.carve&&cvOn))MODES[S.mode](sp,prevS,grp); // while carving, the body only takes away
