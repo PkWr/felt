@@ -935,7 +935,6 @@ function overlay(){
  for(let i=0;i<n;i++){const j=F.parent[i];if(j>=0)seg(sp[j],sp[i])}
  if(S.hemRing)for(let k=0;k<HEM;k++)seg(sp[n+k],sp[n+(k+1)%HEM]);
  ox.stroke();(S.hemRing?sp:sp.slice(0,n)).forEach(p=>{ox.beginPath();ox.arc(p[0],p[1],2.2*dpr,0,TAU);ox.fill()});
- if(canPull()){ox.lineWidth=1*dpr;ox.globalAlpha=PULL.i===0?.9:.45;ox.beginPath();ox.arc(sp[0][0],sp[0][1],9*dpr,0,TAU);ox.stroke()} // the pelvis node: drag it to move the whole body
  if(S.proj==='wrap'){ox.globalAlpha=.35;ox.font=`italic ${11*dpr}px 'IBM Plex Mono',monospace`;ox.lineWidth=dpr;ox.beginPath();
   const nW=PROFILE.walls||4;Array.from({length:nW+1},(_,i)=>Math.round(-180+i*360/nW)+'°').forEach((l,i)=>{const x=i*W/nW;ox.moveTo(x,0);ox.lineTo(x,8*dpr);ox.fillText(l,Math.min(W-30*dpr,Math.max(4*dpr,x+4*dpr)),20*dpr)});
   ox.moveTo(0,H/2);ox.lineTo(10*dpr,H/2);ox.stroke()}
@@ -1041,9 +1040,9 @@ const canPull=()=>S.src==='perform'||S.src==='synth';
 function pullXY(e){const r=ov.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
 function pullHops(par,n,i){const adj=[...Array(n)].map(()=>[]);par.forEach((p,k)=>{if(p>=0){adj[k].push(p);adj[p].push(k)}});const h=Array(n).fill(99);h[i]=0;const q=[i];while(q.length){const a=q.shift();for(const b of adj[a])if(h[b]>h[a]+1){h[b]=h[a]+1;q.push(b)}}return h}
 ov.addEventListener('pointerdown',e=>{if(!canPull()||!lastF)return;const[x,y]=pullXY(e),sp=lastF.sp,n=lastF.F.parent.length;let bi=-1,bd=40*dpr;
- if(Math.hypot(sp[0][0]-x,sp[0][1]-y)<22*dpr)bi=0;else for(let k=1;k<n;k++){const d=Math.hypot(sp[k][0]-x,sp[k][1]-y);if(d<bd){bd=d;bi=k}}if(bi<0)return;
+ for(let k=1;k<n;k++){const d=Math.hypot(sp[k][0]-x,sp[k][1]-y);if(d<bd){bd=d;bi=k}}if(bi<0)bi=0; // away from a joint, the drag takes the whole body
  PULL.i=bi;PULL.x=x;PULL.y=y;if(bi===0){PB.gx=x-PB.x;PB.gy=y-PB.y;PB.vx=PB.vy=0}PULL.vx=PULL.vy=0;PULL.last=performance.now();PULL.hops=pullHops(lastF.F.parent,n,bi);ov.setPointerCapture(e.pointerId);ov.style.cursor='grabbing';e.preventDefault()});
-ov.addEventListener('pointermove',e=>{const[x,y]=pullXY(e);if(PULL.i<0){if(canPull()&&lastF){const sp=lastF.sp,n=lastF.F.parent.length;let near=false;for(let k=0;k<n&&!near;k++)near=Math.hypot(sp[k][0]-x,sp[k][1]-y)<40*dpr;ov.style.cursor=near?'grab':''}return}
+ov.addEventListener('pointermove',e=>{const[x,y]=pullXY(e);if(PULL.i<0){if(canPull()&&lastF){const sp=lastF.sp,n=lastF.F.parent.length;let near=false;for(let k=0;k<n&&!near;k++)near=Math.hypot(sp[k][0]-x,sp[k][1]-y)<40*dpr;ov.style.cursor=near?'grab':'move'}return}
  const now=performance.now(),dt=Math.max(1,now-PULL.last)/16.7;PULL.vx=PULL.vx*.6+(x-PULL.x)/dt*.4;PULL.vy=PULL.vy*.6+(y-PULL.y)/dt*.4;PULL.x=x;PULL.y=y;PULL.last=now});
 const pullF=(k)=>{const h=PULL.hops;return PULL.i===0?1:k<h.length?Math.pow(.55,h[k]):Math.pow(.55,h[0]+1)}; // the pelvis node carries the whole body
 const pullEnd=()=>{if(PULL.i<0)return;if(PULL.i===0){PB.vx=PULL.vx;PB.vy=PULL.vy;syn.hv+=PULL.vx/dpr*.004;PULL.i=-1;ov.style.cursor='';return}PULL.V=PULL.O.map((o,k)=>{const f=pullF(k);return[PULL.vx*f,PULL.vy*f]});
