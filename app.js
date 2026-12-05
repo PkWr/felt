@@ -958,28 +958,31 @@ function robe(sp,grp){
 /* ---------- drag the synthetic body: grab a joint and pull. The pull spreads along the skeleton (the whole
    figure from the hips, less the further a joint is from the one held); let go and it carries on with the
    speed and direction of the throw, then swings back into its own movement on a soft spring. ---------- */
+const PB={x:0,y:0,vx:0,vy:0,gx:0,gy:0}; // the whole body's own drift: thrown by the pelvis node, slowed by friction, never pulled back
 const PULL={i:-1,x:0,y:0,O:null,V:null,hops:null,last:null,vx:0,vy:0};
 const canPull=()=>S.src==='perform'||S.src==='synth';
 function pullXY(e){const r=ov.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H]}
 function pullHops(par,n,i){const adj=[...Array(n)].map(()=>[]);par.forEach((p,k)=>{if(p>=0){adj[k].push(p);adj[p].push(k)}});const h=Array(n).fill(99);h[i]=0;const q=[i];while(q.length){const a=q.shift();for(const b of adj[a])if(h[b]>h[a]+1){h[b]=h[a]+1;q.push(b)}}return h}
 ov.addEventListener('pointerdown',e=>{if(!canPull()||!lastF)return;const[x,y]=pullXY(e),sp=lastF.sp,n=lastF.F.parent.length;let bi=-1,bd=40*dpr;
  if(Math.hypot(sp[0][0]-x,sp[0][1]-y)<22*dpr)bi=0;else for(let k=1;k<n;k++){const d=Math.hypot(sp[k][0]-x,sp[k][1]-y);if(d<bd){bd=d;bi=k}}if(bi<0)return;
- PULL.i=bi;PULL.x=x;PULL.y=y;PULL.vx=PULL.vy=0;PULL.last=performance.now();PULL.hops=pullHops(lastF.F.parent,n,bi);ov.setPointerCapture(e.pointerId);ov.style.cursor='grabbing';e.preventDefault()});
+ PULL.i=bi;PULL.x=x;PULL.y=y;if(bi===0){PB.gx=x-PB.x;PB.gy=y-PB.y;PB.vx=PB.vy=0}PULL.vx=PULL.vy=0;PULL.last=performance.now();PULL.hops=pullHops(lastF.F.parent,n,bi);ov.setPointerCapture(e.pointerId);ov.style.cursor='grabbing';e.preventDefault()});
 ov.addEventListener('pointermove',e=>{const[x,y]=pullXY(e);if(PULL.i<0){if(canPull()&&lastF){const sp=lastF.sp,n=lastF.F.parent.length;let near=false;for(let k=0;k<n&&!near;k++)near=Math.hypot(sp[k][0]-x,sp[k][1]-y)<40*dpr;ov.style.cursor=near?'grab':''}return}
  const now=performance.now(),dt=Math.max(1,now-PULL.last)/16.7;PULL.vx=PULL.vx*.6+(x-PULL.x)/dt*.4;PULL.vy=PULL.vy*.6+(y-PULL.y)/dt*.4;PULL.x=x;PULL.y=y;PULL.last=now});
 const pullF=(k)=>{const h=PULL.hops;return PULL.i===0?1:k<h.length?Math.pow(.55,h[k]):Math.pow(.55,h[0]+1)}; // the pelvis node carries the whole body
-const pullEnd=()=>{if(PULL.i<0)return;PULL.V=PULL.O.map((o,k)=>{const f=pullF(k);return[PULL.vx*f,PULL.vy*f]});
+const pullEnd=()=>{if(PULL.i<0)return;if(PULL.i===0){PB.vx=PULL.vx;PB.vy=PULL.vy;syn.hv+=PULL.vx/dpr*.004;PULL.i=-1;ov.style.cursor='';return}PULL.V=PULL.O.map((o,k)=>{const f=pullF(k);return[PULL.vx*f,PULL.vy*f]});
  syn.hv+=PULL.vx/dpr*.004; // a sideways throw turns the figure as it lets go
  PULL.i=-1;ov.style.cursor=''};
 ov.addEventListener('pointerup',pullEnd);ov.addEventListener('pointercancel',pullEnd);
 function pull(sp){const n=sp.length;if(!PULL.O||PULL.O.length!==n){PULL.O=sp.map(()=>[0,0]);PULL.V=sp.map(()=>[0,0])}
  if(!canPull()){PULL.i=-1;PULL.O.forEach(o=>{o[0]=o[1]=0});return}
  const O=PULL.O,V=PULL.V;
- if(PULL.i>=0){const h=PULL.hops,g=PULL.i,tx=PULL.x-(sp[g][0]),ty=PULL.y-(sp[g][1]);
+ if(PULL.i===0){PB.x=PULL.x-PB.gx;PB.y=PULL.y-PB.gy}else{PB.vx*=.975;PB.vy*=.975;PB.x+=PB.vx;PB.y+=PB.vy}
+ if(PULL.i>0){const h=PULL.hops,g=PULL.i,tx=PULL.x-(sp[g][0]),ty=PULL.y-(sp[g][1]);
   for(let k=0;k<n;k++){const f=pullF(k);
    const ox=O[k][0],oy=O[k][1];O[k][0]+=(tx*f-O[k][0])*.35;O[k][1]+=(ty*f-O[k][1])*.35;V[k][0]=O[k][0]-ox;V[k][1]=O[k][1]-oy}}
  else for(let k=0;k<n;k++){const o=O[k],v=V[k];v[0]=v[0]*.95-o[0]*.012;v[1]=v[1]*.95-o[1]*.012;o[0]+=v[0];o[1]+=v[1]}
- for(let k=0;k<n;k++){sp[k][0]+=O[k][0];sp[k][1]+=O[k][1]}}
+ const wr=(v,m)=>((v%m)+m)%m; // carried past an edge, the body comes back in at the other
+ for(let k=0;k<n;k++){sp[k][0]=wr(sp[k][0]+O[k][0]+PB.x,W);sp[k][1]=wr(sp[k][1]+O[k][1]+PB.y,H)}}
 
 /* ---------- loop ---------- */
 let last=performance.now(),disp=null,prevS=null,infoT=0,stT=0,cyT=0;
